@@ -388,6 +388,7 @@ if [[ "$profile" == spec256-* ]]; then
                 "$repo_root/rtl/loader/nexttang_async_byte_fifo_small.v"
                 "$repo_root/rtl/loader/nexttang_poke_loader.v"
                 "$repo_root/rtl/loader/nexttang_loader_catalog.v"
+                "$repo_root/rtl/loader/nexttang_sd_rom_loader.v"
                 "$repo_root/rtl/loader/nexttang_loader_font.v"
                 "$repo_root/rtl/loader/nexttang_loader_overlay.v"
             )
@@ -504,6 +505,7 @@ elif [[ "$profile" != release ]]; then
                     "$repo_root/rtl/loader/nexttang_tap_to_tzx_stream.v"
                     "$repo_root/rtl/loader/nexttang_classic_tape_loader.v"
                     "$repo_root/rtl/loader/nexttang_loader_catalog.v"
+                    "$repo_root/rtl/loader/nexttang_sd_rom_loader.v"
                     "$repo_root/rtl/loader/nexttang_loader_font.v"
                     "$repo_root/rtl/loader/nexttang_loader_overlay.v"
                 )
@@ -620,7 +622,16 @@ if ((spec256_snapshot)); then
     )
 fi
 
-if [[ "$profile" == 128k-usb-ddr || "$profile" == 128k-loader ]]; then
+# The SD loader profiles read the machine ROMs from the card at boot
+# (rtl/loader/nexttang_sd_rom_loader.v), so their bitstreams carry no ROM and
+# need no ROM build input.  Every other profile still bakes the ROM in.
+if [[ "$profile" == 48k-loader || "$profile" == 128k-loader || \
+      "$profile" == spec256-loader || \
+      "$profile" == spec256-loader-romview || \
+      "$profile" == spec256-loader-bsrampalette || \
+      "$profile" == spec256-loader-ddr3 ]]; then
+    :
+elif [[ "$profile" == 128k-usb-ddr ]]; then
     if [[ -z "${NEXTTANG_128K_ROM_0:-}" || ! -f "${NEXTTANG_128K_ROM_0}" || \
           -z "${NEXTTANG_128K_ROM_1:-}" || ! -f "${NEXTTANG_128K_ROM_1}" ]]; then
         printf '%s\n' 'console138k spectrum128 build: set NEXTTANG_128K_ROM_0 and NEXTTANG_128K_ROM_1 to 16K ROM images' >&2

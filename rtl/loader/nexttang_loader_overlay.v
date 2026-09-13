@@ -49,15 +49,15 @@ module nexttang_loader_overlay (
       6:character_next=diagnostic_code==0?"C":diagnostic_code==1?"S":diagnostic_code==2?"S":
                        diagnostic_code==3?"D":diagnostic_code==4?"R":
                        diagnostic_code==5?"G":diagnostic_code==6?"S":diagnostic_code==7?"F":
-                       diagnostic_code==8?"T":"D";
+                       diagnostic_code==8?"T":diagnostic_code==9?"D":"R";
       7:character_next=diagnostic_code==0?"A":diagnostic_code==1?"D":diagnostic_code==2?"I":
                        diagnostic_code==3?"I":diagnostic_code==4?"D":
                        diagnostic_code==5?"A":diagnostic_code==6?"P":diagnostic_code==7?"I":
-                       diagnostic_code==8?"Z":"D";
+                       diagnostic_code==8?"Z":diagnostic_code==9?"D":"O";
       8:character_next=diagnostic_code==0?"T":diagnostic_code==1?" ":diagnostic_code==2?"G":
                        diagnostic_code==3?"R":diagnostic_code==4?" ":
                        diagnostic_code==5?"M":diagnostic_code==6?"C":diagnostic_code==7?"L":
-                       diagnostic_code==8?"X":"R";
+                       diagnostic_code==8?"X":diagnostic_code==9?"R":"M";
       9:character_next=diagnostic_code==2?" ":diagnostic_code==3?" ":
                        diagnostic_code==5?" ":" ";default:character_next=" ";endcase end
    end else if(!ready)begin

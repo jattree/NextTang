@@ -16,14 +16,21 @@ recursive browsing is future work. Other official folders—including
 `/machines/next`, `/nextzxos`, `/dot`, `/sys` and `/tmp`—belong to System/Next
 and are left untouched.
 
-ROMs are user-supplied assets and are never bundled by NextTang. The proposed
-lookup locations are:
+ROMs are user-supplied assets and are never bundled by NextTang. Each loader
+core reads its ROM from the card at boot, before the menu appears, so the
+bitstreams carry no ROM at all:
 
 ```text
-/machines/nexttang/roms/48.rom
-/machines/nexttang/roms/128-0.rom
-/machines/nexttang/roms/128-1.rom
+/machines/nexttang/roms/48.rom      48K and Spec256 cores, 16,384 bytes
+/machines/nexttang/roms/128-0.rom   128K core, ROM 0 (editor), 16,384 bytes
+/machines/nexttang/roms/128-1.rom   128K core, ROM 1 (48K BASIC), 16,384 bytes
 ```
+
+Folder and file names are matched without regard to case. A missing folder,
+a missing file or a file of the wrong size stops the loader with `ERROR ROM`
+on the menu overlay; the machine is never released without a complete ROM.
+`tools/storage/make_card.py` writes this layout from files you point it at
+and `--check` audits an existing card.
 
 NextTang core bitstreams are distributable project outputs, not ROMs. TangCore
 continues to own its existing core directory and `.bin` packaging; the loader
@@ -40,5 +47,6 @@ Three Weeks in Paradise turbo-loader remains incompatible. A timing-clean
 local-memory Spec256 image has cataloged `/games/Spec256`, streamed and accepted
 one exact Jetpac pack and reached enhanced gameplay. These are bounded hardware
 results; TAP, other games, the combined Spec256/DDR3 profile and broad card/file
-compatibility remain unverified.
+compatibility remain unverified. Card-loaded ROMs are simulated and lint-verified
+and not yet observed on hardware.
 SNA/Z80 files are hidden until atomic snapshot restore exists.
