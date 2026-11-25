@@ -138,12 +138,31 @@ module tb_companion_keyboard;
         // ---- joysticks: 0 is the left port, 1 the right
         joystick_message(8'd0, 8'h11, 8'h00);               // right + fire 1
         if (joy_left !== 12'h011 || joy_right !== 12'h000) begin $display("FAIL joystick 0 right+fire (%h %h)", joy_left, joy_right); errors = errors + 1; end
-        joystick_message(8'd1, 8'h8a, 8'h09);               // left, up, fire 4; extra buttons 0 and 3
-        if (joy_left !== 12'h011 || joy_right !== 12'h98a) begin $display("FAIL joystick 1 (%h %h)", joy_left, joy_right); errors = errors + 1; end
+        // left, up, fire 4 (top face: Y); extra 0 (left shoulder: X) and 3 (Start: START)
+        joystick_message(8'd1, 8'h8a, 8'h09);
+        if (joy_left !== 12'h011 || joy_right !== 12'h58a) begin $display("FAIL joystick 1 (%h %h)", joy_left, joy_right); errors = errors + 1; end
         joystick_message(8'd0, 8'h00, 8'h00);
         joystick_message(8'd2, 8'hff, 8'hff);               // a third pad is ignored
-        if (joy_left !== 12'h000 || joy_right !== 12'h98a) begin $display("FAIL joystick release / third pad (%h %h)", joy_left, joy_right); errors = errors + 1; end
+        if (joy_left !== 12'h000 || joy_right !== 12'h58a) begin $display("FAIL joystick release / third pad (%h %h)", joy_left, joy_right); errors = errors + 1; end
         joystick_message(8'd1, 8'h00, 8'h00);
+        // each button alone, in the core's order MODE X Z Y START A C B U D L R
+        joystick_message(8'd0, 8'h40, 8'h00);               // fire 3, left face: A
+        if (joy_left !== 12'h040) begin $display("FAIL fire 3 -> A (%h)", joy_left); errors = errors + 1; end
+        joystick_message(8'd0, 8'h20, 8'h00);               // fire 2, right face: C
+        if (joy_left !== 12'h020) begin $display("FAIL fire 2 -> C (%h)", joy_left); errors = errors + 1; end
+        joystick_message(8'd0, 8'h80, 8'h00);               // fire 4, top face: Y
+        if (joy_left !== 12'h100) begin $display("FAIL fire 4 -> Y (%h)", joy_left); errors = errors + 1; end
+        joystick_message(8'd0, 8'h00, 8'h01);               // left shoulder: X
+        if (joy_left !== 12'h400) begin $display("FAIL left shoulder -> X (%h)", joy_left); errors = errors + 1; end
+        joystick_message(8'd0, 8'h00, 8'h02);               // right shoulder: Z
+        if (joy_left !== 12'h200) begin $display("FAIL right shoulder -> Z (%h)", joy_left); errors = errors + 1; end
+        joystick_message(8'd0, 8'h00, 8'h04);               // Back/Select: MODE
+        if (joy_left !== 12'h800) begin $display("FAIL select -> MODE (%h)", joy_left); errors = errors + 1; end
+        joystick_message(8'd0, 8'h00, 8'h08);               // Start: START
+        if (joy_left !== 12'h080) begin $display("FAIL start -> START (%h)", joy_left); errors = errors + 1; end
+        joystick_message(8'd0, 8'h00, 8'hf0);               // triggers, stick clicks: no Next button
+        if (joy_left !== 12'h000) begin $display("FAIL extra 4-7 reached the pad (%h)", joy_left); errors = errors + 1; end
+        joystick_message(8'd0, 8'h00, 8'h00);
         if (keys !== 40'd0) begin $display("FAIL joystick reached the keys"); errors = errors + 1; end
 
         // ---- mouse: right 5 and down 3, then left 10 and up 4 with a wheel

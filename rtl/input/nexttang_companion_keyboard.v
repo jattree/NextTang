@@ -32,10 +32,18 @@
 //                        4 to 7 fire buttons 1 to 4), analogue X and Y (not
 //                        used here) and eight more buttons. Joystick 0 is
 //                        given as the Next's left port and 1 as its right,
-//                        in the core's order MODE X Z Y START A C B U D L R:
-//                        fire 1 is B (the Kempston fire), fire 2 C, fire 3 A,
-//                        fire 4 START, and the first four extra buttons Y, Z,
-//                        X and MODE.
+//                        in the core's order MODE X Z Y START A C B U D L R.
+//                        Both firmware paths (SDL-mapped HID pads and Xbox
+//                        pads) fill fire 1 to 4 from the bottom, right, left
+//                        and top face buttons and extra buttons 0 to 3 from
+//                        the left shoulder, right shoulder, Back/Select and
+//                        Start (seen with a DragonRise SNES pad and an 8BitDo
+//                        M30 in Xbox mode, 2026-11-25). They are laid out as
+//                        on a SNES pad on a Mega Drive: left face A, bottom B
+//                        (the Kempston fire), right C, left shoulder X, top
+//                        Y, right shoulder Z, Start START and Select MODE.
+//                        Extra buttons 4 to 7 (the SDL path's analogue
+//                        triggers, the sticks' clicks) have no Next button.
 //   HID (1) MOUSE (2)    bytes 2 to 4: buttons (bit 0 left, 1 right, 2
 //                        middle), movement right and movement down, signed;
 //                        byte 5, when the mouse has a wheel, its movement.
@@ -177,12 +185,14 @@ module nexttang_companion_keyboard #(
     reg [7:0] joystick_number = 8'd0;
     reg [7:0] classic_0 = 8'd0, classic_1 = 8'd0;
     reg [3:0] extra_0 = 4'd0, extra_1 = 4'd0;
-    // extra buttons 3..0 are MODE, X, Z, Y; fire 4..1 are START, A, C, B
-    assign joystick_left = {extra_0[3], extra_0[2], extra_0[1], extra_0[0],
-                            classic_0[7], classic_0[6], classic_0[5], classic_0[4],
+    // MODE = Select (extra 2), X = left shoulder (extra 0), Z = right
+    // shoulder (extra 1), Y = top face (fire 4), START = Start (extra 3),
+    // A = left face (fire 3), C = right face (fire 2), B = bottom face (fire 1)
+    assign joystick_left = {extra_0[2], extra_0[0], extra_0[1], classic_0[7],
+                            extra_0[3], classic_0[6], classic_0[5], classic_0[4],
                             classic_0[3], classic_0[2], classic_0[1], classic_0[0]};
-    assign joystick_right = {extra_1[3], extra_1[2], extra_1[1], extra_1[0],
-                             classic_1[7], classic_1[6], classic_1[5], classic_1[4],
+    assign joystick_right = {extra_1[2], extra_1[0], extra_1[1], classic_1[7],
+                             extra_1[3], classic_1[6], classic_1[5], classic_1[4],
                              classic_1[3], classic_1[2], classic_1[1], classic_1[0]};
 
     assign     message_byte = rx_data;
