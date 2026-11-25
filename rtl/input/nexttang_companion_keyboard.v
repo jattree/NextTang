@@ -11,18 +11,39 @@
 // target byte and a command byte. This module answers just enough for the
 // Companion to accept the FPGA and then takes its keyboard messages:
 //
-//   SYS (0) STATUS (0)   reply bytes 3-6: 7c 42 00 00. The Companion accepts
-//                        an FPGA that answers 5c 42 and then runs its full
-//                        start-up (SD card through the FPGA, config, OSD,
-//                        menus), which this module does not serve; on Jon's
-//                        board that start-up stopped after about 200 messages
-//                        and no key was ever forwarded (2026-11-14, diagnostic
-//                        log). With any other answer it treats the FPGA as not
-//                        ready: it re-polls STATUS every 250 ms and its USB
-//                        task still forwards keyboard input. NextNano answers
-//                        7c 42 and its keyboard works on the same board, so
-//                        this module answers the same. Every other request
-//                        reads zeros.
+//   SYS (0) STATUS (0)   reply bytes 3-6: 5c 42 00 00 (READY 1) or 7c 42 00 00
+//                        (READY 0). With 5c 42 the Companion treats the FPGA
+//                        as ready and runs its start-up: it polls the SD card
+//                        status 200 times 10 ms apart (zeros here: no card),
+//                        finds no core config (no menu, no OSD; F12 is kept
+//                        back), reads the DB9 state and the lights once, then
+//                        waits for the interrupt line. Only a ready FPGA gets
+//                        its interrupt served, which the lights need. With
+//                        any other answer the Companion treats the FPGA as
+//                        not ready: it re-polls STATUS every 250 ms and its
+//                        USB task still forwards input (what NextNano
+//                        answers; this module's only answer until
+//                        2026-11-25). On 2026-11-14 a 5c 42 answer gave about
+//                        200 messages (the SD card poll) and then no keys,
+//                        with NextNano's older firmware on the BL616; the
+//                        start-up above is read from FPGA-Companion 1.4.36
+//                        and PR #248 and is not yet tried on the board.
+//   SYS (0) IRQ_CTRL (5) byte 2 acknowledges (not needed here: see below);
+//                        reply byte 3 is the pending interrupts, bit 1 (HID)
+//                        while the lights wait to be read.
+//   HID (1) GET_LEDS (5) reply byte 3: bit 7 set (this core gives lights),
+//                        bits 0-2 Num, Caps and Scroll Lock (FPGA-Companion
+//                        PR #248). The first one arms the interrupt, which
+//                        stays armed across machine resets; old firmware
+//                        never sends it and so never gets an interrupt.
+//                        Every other request reads zeros.
+//
+// lights_irq_n (FPGA pin 69 to the BL616) is low while the core's lights
+// differ from the ones the Companion last read. The BL616 takes it as a low
+// level, serves it by reading IRQ_CTRL and then GET_LEDS, and the line goes
+// high again once the read lights match; a change in between keeps it low.
+// The lights are counted from the key presses for now (Num, Caps and Scroll
+// Lock toggle), and cleared by a machine reset.
 //   HID (1) KEYBOARD (1) byte 2 is the USB HID usage code with bit 7 set on
 //                        release; a modifier is 0x68 + its bit in the boot
 //                        report (0x68 left control ... 0x6f right GUI).
@@ -72,7 +93,10 @@
 // toggle; bytes are 400 ns apart at 20 MHz, many clocks of `clock`.
 //
 // seen goes high once a STATUS request has been answered (the Companion is
-// there and talking; it keeps polling STATUS); keyboard_message on each keyboard message received.
+// there and talking) and stays high through machine resets: a ready
+// Companion polls STATUS only at its start, and the top level gives pin 69
+// to the interrupt only while seen is high. keyboard_message on each
+// keyboard message received.
 
 `default_nettype none
 
@@ -80,7 +104,10 @@ module nexttang_companion_keyboard #(
     // 1: the 40-key Spectrum matrix (keys) and F1-F10 from the held usages;
     // 0: no matrix (keys = 0; a Next-keymap path takes the events from
     // keyboard_message instead), F1-F10 straight from the events
-    parameter integer KEY_MATRIX = 1
+    parameter integer KEY_MATRIX = 1,
+    // 1: answer STATUS as a ready FPGA (5c 42), so the Companion serves the
+    // lights interrupt; 0: as not ready (7c 42), the answer until 2026-11-25
+    parameter integer READY = 1
 ) (
     input  wire        clock,           // machine domain
     input  wire        reset,
@@ -89,6 +116,7 @@ module nexttang_companion_keyboard #(
     input  wire        spi_sclk,
     input  wire        spi_mosi,
     output wire        spi_miso,
+    output wire        lights_irq_n,           // to the BL616: lights to read (low)
     // results, `clock` domain
     output wire [39:0] keys,
     output wire [10:1] function_keys,
@@ -113,9 +141,13 @@ module nexttang_companion_keyboard #(
     reg [7:0] rx_data = 8'd0;
     // what rx_data is: 1 a keyboard usage byte, 3 status answered; joystick
     // 4 its number, 5 the classic byte, 6 the extra buttons; mouse 8 buttons,
-    // 9 movement right, 10 movement down, 11 wheel
+    // 9 movement right, 10 movement down, 11 wheel; 12 the lights just read
     reg [3:0] rx_kind = 4'd0;
     reg       rx_toggle = 1'b0;
+    // from the machine domain, still while chip select is low (see there)
+    reg [2:0] leds_shadow = 3'd0;
+    reg       pending_shadow = 1'b0;
+    reg [2:0] sent_leds = 3'd0;            // the lights in this GET_LEDS reply
 
     wire [7:0] byte_in = {shift_in, spi_mosi};
     always @(negedge spi_sclk or posedge spi_cs_n) begin
@@ -141,6 +173,8 @@ module nexttang_companion_keyboard #(
                 end else if (target == 8'd1 && command == 8'd2 && byte_count >= 4'd2 && byte_count <= 4'd5) begin
                     rx_data <= byte_in; rx_toggle <= !rx_toggle;
                     rx_kind <= 4'd6 + byte_count;       // 8 to 11
+                end else if (target == 8'd1 && command == 8'd5 && byte_count == 4'd3) begin
+                    rx_data <= {5'd0, sent_leds}; rx_kind <= 4'd12; rx_toggle <= !rx_toggle;
                 end
             end
         end
@@ -153,11 +187,14 @@ module nexttang_companion_keyboard #(
         reply = 8'h00;
         if (target == 8'd0 && command == 8'd0) begin
             case (byte_count)
-                4'd3: reply = 8'h7c;            // see "STATUS" above: not 5c on purpose
+                4'd3: reply = READY != 0 ? 8'h5c : 8'h7c;   // see "STATUS" above
                 4'd4: reply = 8'h42;
                 default: reply = 8'h00;     // core ID 0, cold boot flag 0
             endcase
-        end
+        end else if (target == 8'd0 && command == 8'd5 && byte_count == 4'd3)
+            reply = {6'd0, pending_shadow, 1'b0};           // IRQ_CTRL: HID pending
+        else if (target == 8'd1 && command == 8'd5 && byte_count == 4'd3)
+            reply = {1'b1, 4'd0, leds_shadow};              // GET_LEDS
     end
 
     reg [6:0] shift_out = 7'd0;
@@ -168,6 +205,8 @@ module nexttang_companion_keyboard #(
         end else if (bit_count == 3'd0) begin
             miso_bit <= reply[7];
             shift_out <= reply[6:0];
+            if (target == 8'd1 && command == 8'd5 && byte_count == 4'd3)
+                sent_leds <= leds_shadow;
         end else begin
             miso_bit <= shift_out[6];
             shift_out <= {shift_out[5:0], 1'b0};
@@ -200,14 +239,43 @@ module nexttang_companion_keyboard #(
     wire [6:0] usage = rx_data[6:0];
     wire       is_modifier = usage[6:3] == 4'b1101;    // 0x68-0x6f
 
+    // Keyboard lights. The SPI side reads leds_shadow and pending_shadow, which
+    // change only while chip select has been high for two clocks: a reply
+    // byte is read at least three bytes (1.2 us) after chip select falls, by
+    // when they have long been still. leds_sent is what the last GET_LEDS
+    // reply carried (taken in the SPI domain, so a change during the read
+    // keeps the line low).
+    reg  [2:0] cs_sync = 3'b111;
+    reg  [2:0] leds = 3'd0;                // Num, Caps, Scroll Lock
+    reg  [2:0] leds_sent = 3'd0;
+    reg        armed = 1'b0;               // a GET_LEDS has been answered
+    wire       pending = armed && leds != leds_sent;
+    wire       rx_event = toggle_sync[2] != toggle_sync[1];
+    assign     lights_irq_n = !pending;
+    always @(posedge clock) begin
+        cs_sync <= {cs_sync[1:0], spi_cs_n};
+        if (cs_sync[2] && cs_sync[1]) begin
+            leds_shadow <= leds;
+            pending_shadow <= pending;
+        end
+    end
+
     always @(posedge clock) begin
         toggle_sync <= {toggle_sync[1:0], rx_toggle};
         keyboard_message <= 1'b0;
+        // through resets: a ready Companion asks STATUS and arms the lights
+        // only at its start, maybe while the machine is still held in reset
+        if (rx_event && rx_kind == 4'd3)
+            seen <= 1'b1;
+        if (rx_event && rx_kind == 4'd12) begin
+            armed <= 1'b1;
+            leds_sent <= rx_data[2:0];
+        end
         if (reset) begin
             modifiers <= 8'd0;
             for (slot = 0; slot < 6; slot = slot + 1) held[slot] <= 7'd0;
-            seen <= 1'b0;
-        end else if (toggle_sync[2] != toggle_sync[1]) begin
+            leds <= 3'd0;
+        end else if (rx_event) begin
             // rx_data and rx_kind have been still since the toggle moved
             case (rx_kind)
                 4'd4: joystick_number <= rx_data;
@@ -221,10 +289,13 @@ module nexttang_companion_keyboard #(
                 4'd11: mouse_wheel <= mouse_wheel + rx_data[3:0];
                 default: ;
             endcase
-            if (rx_kind == 4'd3)
-                seen <= 1'b1;
-            else if (rx_kind == 4'd1) begin
+            if (rx_kind == 4'd1) begin
                 keyboard_message <= 1'b1;
+                if (!release_key) begin
+                    if (usage == 7'h53) leds[0] <= !leds[0];   // Num Lock
+                    if (usage == 7'h39) leds[1] <= !leds[1];   // Caps Lock
+                    if (usage == 7'h47) leds[2] <= !leds[2];   // Scroll Lock
+                end
                 if (is_modifier)
                     modifiers[usage[2:0]] <= !release_key;
                 else if (usage != 7'd0) begin

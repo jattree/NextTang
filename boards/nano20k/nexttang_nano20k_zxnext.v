@@ -392,6 +392,7 @@ module nexttang_nano20k_zxnext (
     wire [2:0]  companion_mouse_buttons;
     wire [3:0]  companion_mouse_wheel;
     wire        companion_seen;
+    wire        companion_lights_irq_n;       // keyboard lights to read (low)
     wire        companion_message;
     wire [7:0]  companion_byte;
     wire        report_tx;
@@ -401,7 +402,7 @@ module nexttang_nano20k_zxnext (
         nexttang_companion_keyboard #(.KEY_MATRIX(0)) companion_keyboard (   // keys go through the Next keymap
             .clock(clock_28), .reset(machine_reset),
             .spi_cs_n(companion_cs_n), .spi_sclk(companion_sclk), .spi_mosi(companion_mosi),
-            .spi_miso(companion_miso),
+            .spi_miso(companion_miso), .lights_irq_n(companion_lights_irq_n),
             .keys(companion_keys), .function_keys(companion_functions),
             .seen(companion_seen), .keyboard_message(companion_message),
             .message_byte(companion_byte),
@@ -487,6 +488,7 @@ module nexttang_nano20k_zxnext (
         assign companion_mouse_buttons = 3'd0;
         assign companion_mouse_wheel = 4'd0;
         assign companion_seen = 1'b0;
+        assign companion_lights_irq_n = 1'b1;
         assign companion_message = 1'b0;
         assign companion_byte = 8'd0;
         assign report_tx = 1'b1;
@@ -880,8 +882,10 @@ module nexttang_nano20k_zxnext (
     assign debug_uart_tx = COMPANION_REPORT == 2 ? usb_uart_rx
                                                  : uart_tx & report_tx & probe_tx & dirty_tx;
     // Pin 69: the BL616's serial RX (debugger firmware) until the Companion
-    // is seen, then its interrupt line held idle, or the ESP UART (ESP_UART 1).
-    assign companion_irq_n = companion_seen ? (ESP_UART == 1 ? esp_uart_tx : 1'b1) : uart_tx;
+    // is seen, then its interrupt line (the keyboard lights), or the ESP UART
+    // (ESP_UART 1).
+    assign companion_irq_n = companion_seen ? (ESP_UART == 1 ? esp_uart_tx : companion_lights_irq_n)
+                                            : uart_tx;
     // Header 71 and 48 belong to the ESP-01 in every build: 71 idles high and
     // 48 is released when ESP_UART is not 2.
     assign esp_tx = ESP_UART == 2 ? esp_uart_tx : 1'b1;

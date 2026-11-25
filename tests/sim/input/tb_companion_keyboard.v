@@ -3,9 +3,11 @@
 //
 // nexttang_companion_keyboard against an SPI master that frames messages the
 // way FPGA-Companion's firmware does (SPI MODE 1 at 20 MHz): the STATUS poll
-// must read 7c 42 00 00, and keyboard messages must set and clear matrix keys
-// and F-keys in both formats the firmware lines use: byte 2 alone (NextNano's
-// on-board BL616 build) and byte 2, filler, PS/2 set-2 codes (upstream).
+// must read 5c 42 00 00 (7c 42 00 00 with READY 0), and keyboard messages must
+// set and clear matrix keys and F-keys in both formats the firmware lines use:
+// byte 2 alone (NextNano's on-board BL616 build) and byte 2, filler, PS/2
+// set-2 codes (upstream). The keyboard lights: GET_LEDS, IRQ_CTRL and the
+// interrupt line, armed by the first GET_LEDS and kept through resets.
 `timescale 1ns/1ps
 `default_nettype none
 module tb_companion_keyboard;
@@ -16,10 +18,10 @@ module tb_companion_keyboard;
     wire miso;
     wire [39:0] keys;
     wire [10:1] fkeys;
-    wire seen, kmsg;
+    wire seen, kmsg, irq_n;
     nexttang_companion_keyboard dut (
         .clock(clock), .reset(reset),
-        .spi_cs_n(cs_n), .spi_sclk(sclk), .spi_mosi(mosi), .spi_miso(miso),
+        .spi_cs_n(cs_n), .spi_sclk(sclk), .spi_mosi(mosi), .spi_miso(miso), .lights_irq_n(irq_n),
         .keys(keys), .function_keys(fkeys), .seen(seen), .keyboard_message(kmsg),
         .joystick_left(joy_left), .joystick_right(joy_right),
         .mouse_x(mouse_x), .mouse_y(mouse_y), .mouse_buttons(mouse_buttons), .mouse_wheel(mouse_wheel));
@@ -27,6 +29,15 @@ module tb_companion_keyboard;
     wire [7:0]  mouse_x, mouse_y;
     wire [2:0]  mouse_buttons;
     wire [3:0]  mouse_wheel;
+    // the not-ready answer (READY 0), on its own MISO; only its STATUS is read
+    wire miso0;
+    reg  sel0 = 1'b0;
+    nexttang_companion_keyboard #(.READY(0)) dut0 (
+        .clock(clock), .reset(reset),
+        .spi_cs_n(cs_n), .spi_sclk(sclk), .spi_mosi(mosi), .spi_miso(miso0),
+        .lights_irq_n(), .keys(), .function_keys(), .seen(), .keyboard_message(),
+        .message_byte(), .joystick_left(), .joystick_right(),
+        .mouse_x(), .mouse_y(), .mouse_buttons(), .mouse_wheel());
     task joystick_message(input [7:0] number, input [7:0] classic, input [7:0] extra);
         begin
             begin_msg; send(8'd1); send(8'd3); send(number); send(classic);
@@ -49,7 +60,7 @@ module tb_companion_keyboard;
         begin
             for (b = 7; b >= 0; b = b - 1) begin
                 #25 sclk = 1'b1; mosi = tx[b];
-                #25 sclk = 1'b0; rx[b] = miso;
+                #25 sclk = 1'b0; rx[b] = sel0 ? miso0 : miso;
             end
         end
     endtask
@@ -70,6 +81,14 @@ module tb_companion_keyboard;
     task short_key(input [7:0] code);
         begin begin_msg; send(8'd1); send(8'd1); send(code); end_msg; #600; end
     endtask
+    // as hid_handle_event() and sys_irq_ctrl(): command, a dummy or ack byte, the answer
+    task get_leds(output [7:0] v);
+        begin begin_msg; send(8'd1); send(8'd5); send(8'd0); xfer(8'd0, v); end_msg; #600; end
+    endtask
+    task irq_ctrl(output [7:0] v);
+        begin begin_msg; send(8'd0); send(8'd5); send(8'hff); xfer(8'd0, v); end_msg; #600; end
+    endtask
+    reg [7:0] v;
 
     reg [7:0] r [0:6];
     integer i;
@@ -79,10 +98,16 @@ module tb_companion_keyboard;
         begin_msg;
         for (i = 0; i < 7; i = i + 1) xfer(i < 2 ? 8'd0 : 8'd0, r[i]);
         end_msg; #400;
-        if (r[3] !== 8'h7c || r[4] !== 8'h42 || r[5] !== 8'h00 || r[6] !== 8'h00) begin
+        if (r[3] !== 8'h5c || r[4] !== 8'h42 || r[5] !== 8'h00 || r[6] !== 8'h00) begin
             $display("FAIL status reply %h %h %h %h", r[3], r[4], r[5], r[6]); errors = errors + 1;
         end
         if (!seen) begin $display("FAIL seen not set"); errors = errors + 1; end
+        sel0 = 1'b1;
+        begin_msg;
+        for (i = 0; i < 7; i = i + 1) xfer(8'd0, r[i]);
+        end_msg; #400;
+        sel0 = 1'b0;
+        if (r[3] !== 8'h7c || r[4] !== 8'h42) begin $display("FAIL READY 0 status reply %h %h", r[3], r[4]); errors = errors + 1; end
         // config read returns no '<' (no XML)
         begin_msg; send(8'd0); send(8'd8); send(8'd0); xfer(8'd0, got); end_msg;
         if (got === 8'h3c) begin $display("FAIL config read looks like XML"); errors = errors + 1; end
@@ -171,6 +196,33 @@ module tb_companion_keyboard;
         mouse_message(8'h06, 8'hf6, 8'hfc, 1, 8'h01);
         if (mouse_x !== 8'hfb || mouse_y !== 8'h01 || mouse_buttons !== 3'b110 || mouse_wheel !== 4'd1) begin $display("FAIL mouse 2 (%h %h %b %h)", mouse_x, mouse_y, mouse_buttons, mouse_wheel); errors = errors + 1; end
         if (keys !== 40'd0 || joy_left !== 12'd0) begin $display("FAIL mouse reached keys or joystick"); errors = errors + 1; end
+
+        // ---- keyboard lights. Caps Lock was pressed once above (lights 010),
+        // but nothing has read them: the line must stay high until armed
+        if (irq_n !== 1'b1) begin $display("FAIL interrupt before any GET_LEDS"); errors = errors + 1; end
+        get_leds(v);
+        if (v !== 8'h82) begin $display("FAIL first GET_LEDS %h", v); errors = errors + 1; end
+        if (irq_n !== 1'b1) begin $display("FAIL interrupt with nothing new"); errors = errors + 1; end
+        short_key(8'h53); short_key(8'hd3);                 // Num Lock: 011
+        if (irq_n !== 1'b0) begin $display("FAIL no interrupt for Num Lock"); errors = errors + 1; end
+        irq_ctrl(v);
+        if (v !== 8'h02) begin $display("FAIL IRQ_CTRL pending %h", v); errors = errors + 1; end
+        if (irq_n !== 1'b0) begin $display("FAIL acknowledge alone cleared the line"); errors = errors + 1; end
+        get_leds(v);
+        if (v !== 8'h83 || irq_n !== 1'b1) begin $display("FAIL GET_LEDS after Num Lock %h %b", v, irq_n); errors = errors + 1; end
+        irq_ctrl(v);
+        if (v !== 8'h00) begin $display("FAIL IRQ_CTRL after the read %h", v); errors = errors + 1; end
+        short_key(8'h47); short_key(8'hc7);                 // Scroll Lock: 111
+        short_key(8'h39); short_key(8'hb9);                 // Caps Lock: 101
+        get_leds(v);
+        if (v !== 8'h85 || irq_n !== 1'b1) begin $display("FAIL two changes, one read %h %b", v, irq_n); errors = errors + 1; end
+        short_key(8'hd3);                                   // a release changes nothing
+        if (irq_n !== 1'b1) begin $display("FAIL release raised the interrupt"); errors = errors + 1; end
+        // a machine reset clears the lights, keeps the arming and seen
+        reset = 1'b1; #400; reset = 1'b0; #400;
+        if (irq_n !== 1'b0 || !seen) begin $display("FAIL after reset: irq %b seen %b", irq_n, seen); errors = errors + 1; end
+        get_leds(v);
+        if (v !== 8'h80 || irq_n !== 1'b1) begin $display("FAIL GET_LEDS after reset %h %b", v, irq_n); errors = errors + 1; end
 
         if (errors == 0) $display("PASS"); else $display("FAIL (%0d)", errors);
         $finish;
