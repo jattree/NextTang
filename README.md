@@ -381,7 +381,7 @@ updates and build videos are on the [JonOverDoesIt YouTube channel](https://www.
 - [MiSTer ZXNext core](https://github.com/MiSTer-devel/ZXNext_MISTer)
 - [Pinned upstream and per-file provenance audit](docs/provenance.md)
 - [Adjacent Tang project evidence and reuse boundaries](docs/adjacent-projects.md)
-- [YouTube channel CLI for project host tooling](docs/youtube-cli.md)
+- YouTube channel CLI: moved on 2026-12-09 to `~/Dev_Projects/YT/tools/jonoverdoesit-youtube` (see its `docs/youtube-cli.md`)
 - [Sipeed Tang Console documentation](https://wiki.sipeed.com/hardware/en/tang/tang-console/mega-console.html)
 - [Sipeed Tang Mega 138K examples](https://github.com/sipeed/TangMega-138K-example)
 - [ZXSpectrumNextTests](https://github.com/MrKWatkins/ZXSpectrumNextTests)
