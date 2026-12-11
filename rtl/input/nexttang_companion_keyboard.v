@@ -27,7 +27,10 @@
 //                        200 messages (the SD card poll) and then no keys,
 //                        with NextNano's older firmware on the BL616; the
 //                        start-up above is read from FPGA-Companion 1.4.36
-//                        and PR #248 and is not yet tried on the board.
+//                        and PR #248. On 2026-12-11 5c 42 again gave no keys,
+//                        with a 1.4.36 build from before PR #248's command 5;
+//                        the same image answering 7c 42 worked. 5c 42 with the
+//                        PR #248 firmware is not yet tried on the board.
 //   SYS (0) IRQ_CTRL (5) byte 2 acknowledges (not needed here: see below);
 //                        reply byte 3 is the pending interrupts, bit 1 (HID)
 //                        while the lights wait to be read.

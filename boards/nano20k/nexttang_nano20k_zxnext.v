@@ -399,7 +399,10 @@ module nexttang_nano20k_zxnext (
     reg         companion_message_seen = 1'b0;
     generate
     if (COMPANION != 0) begin : companion
-        nexttang_companion_keyboard #(.KEY_MATRIX(0)) companion_keyboard (   // keys go through the Next keymap
+        // KEY_MATRIX 0: keys go through the Next keymap. READY 0: the FPGA answers the
+        // Companion as not ready, so it keeps forwarding keys. With READY 1 no key arrived
+        // on the board (2026-12-11, Companion 1.4.36 with our lock-light build).
+        nexttang_companion_keyboard #(.KEY_MATRIX(0), .READY(0)) companion_keyboard (
             .clock(clock_28), .reset(machine_reset),
             .spi_cs_n(companion_cs_n), .spi_sclk(companion_sclk), .spi_mosi(companion_mosi),
             .spi_miso(companion_miso), .lights_irq_n(companion_lights_irq_n),
