@@ -143,7 +143,10 @@ release moves the same way: `scripts/merge_official_core.py --upstream DIR
 
 - **Taken verbatim from 30205** (GPL-3.0-or-later, notices kept):
   `rtl/device/pi_debug_control/pi_debug_control_param.vhd` (David Saphier),
-  `rtl/device/arbiter_dma.vhd` (Alvin Albrecht) and `rtl/serial/spi_slave.vhd`.
+  `rtl/device/arbiter_dma.vhd` (Alvin Albrecht), `rtl/serial/spi_slave.vhd`,
+  and `rtl/video/hdmi_frame.vhd` (Alvin Albrecht; the Nano 20K's native
+  576p50/480p60 output; NextTang adds a G_RELOCK option, off by default, for
+  pixel clocks that cannot match the core's frame).
 - **The T80 family** stays Sorgelig's. It now follows the official
   debug-interface CPU (`cpu/t80n-debug/`): David Saphier's debug wedge merged
   onto it without conflicts, under NextTang's own entity names.
@@ -170,6 +173,13 @@ release moves the same way: `scripts/merge_official_core.py --upstream DIR
   cannot lose the stopped instruction's last byte.
 - `spi_master.vhd` remains MiSTer's; the official 3.02.04 change to it
   (`spi_active`) is not taken yet.
+- **Bank 5's CPU-port write is registered** (RetroSilicon/NextNano issue
+  #14, marked `NextTang` in `zxnext.vhd`): with the CPU on `clock_28` and
+  enables, the official write strobe and address reach the 16 KiB block RAM
+  combinationally from half-cycle logic. The write now happens a clock
+  later from registers; lores and the debugger's block-RAM access wait that
+  clock. Not seen failing on NextTang hardware; taken before the Nano 20K
+  bring-up, where the issue was reported.
 
 ## Reference projects
 
