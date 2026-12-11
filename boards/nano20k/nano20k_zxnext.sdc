@@ -27,6 +27,11 @@ set_clock_groups -asynchronous -group [get_clocks {clock_27}] -group [get_clocks
 // the status UART's flag synchronisers the same way.)
 set_false_path -to [get_regs {machine/status_uart/shift_message*}]
 set_false_path -to [get_regs {machine/status_uart/flags_meta*}]
+// The SDRAM's ready releases the machine reset through a four-stage reset synchroniser
+// (rtl/reset/nexttang_reset_release.v): it presets every stage at once and is taken off one
+// clock_28 edge at a time, so the edge on which ready arrives does not matter. memory_clock
+// and clock_28 are related, so without this the tool times that one-off release.
+set_false_path -from [get_regs {sdram/ready*}] -to [get_regs {machine_reset_release/release_shift*}]
 // The zxnDMA latches the data bus on every falling edge but uses the byte
 // only while it owns the bus, when the address is its own and the CPU's
 // address and bus-grant registers have been still for cycles. The tool
