@@ -10,8 +10,20 @@ The top-level `make synth` command validates the target/profile matrix, checks t
 selected toolchain, creates an isolated output directory, and calls that driver.
 The `console138k` driver implements the first reproducible bring-up project. It
 builds the release smoke-test image with the vendor toolchain for the
-GW5AST-LV138PG484AC1/I0, device version C. Other targets, profiles, and the
-open-source flow remain unimplemented and fail closed.
+GW5AST-LV138PG484AC1/I0, device version C. Through `make synth`, other targets,
+profiles, and the open-source flow remain unimplemented and fail closed.
+
+The ZX Spectrum Next core has its own drivers, which follow the same rules:
+
+- [`console138k/build_zxnext.sh`](console138k/build_zxnext.sh): profiles
+  `diagnostic` and `diagnostic-ddr3` (the image verified on the Console 138K;
+  it needs Sipeed's generated DDR3 controller, which stays outside Git).
+- [`nano20k/build_zxnext.sh`](nano20k/build_zxnext.sh): profile `first`, the
+  Tang Nano 20K (v3923) image; see the
+  [build guide](../docs/nano20k-build.md).
+
+[`scripts/build_matrix.sh`](../scripts/build_matrix.sh) builds the Console 138K
+rows and checks each closes timing.
 
 A driver must:
 
