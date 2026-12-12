@@ -16,7 +16,8 @@
 #
 # Writes OUTPUT/loader.bin, OUTPUT/loader.bin.notice (for
 # scripts/build_diagnostic_boot.py --notice-file) and OUTPUT/loader.map. The
-# image is a private test article: NextTang does not distribute it.
+# image is not committed. A released core that carries it must come with the
+# loader's source (docs/provenance.md).
 #
 # Usage: scripts/build_next_ipl.sh ABSOLUTE_OUTPUT_DIRECTORY
 set -euo pipefail

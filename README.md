@@ -51,6 +51,13 @@ board, within the stated limits.
 | Next core | Console 60K | Planned | Build-only until a board is available. No build yet |
 | Official core 3.03.00 (System/Next 26.11) | — | Planned | Released as a binary only; its VHDL is not yet public. NextTang will follow when it is |
 
+### Try it on a Tang Nano 20K
+
+There is a ready-made test core for the **v3923** board:
+[download](https://github.com/jattree/NextTang/releases/tag/nano20k-test-1), then follow
+[the install guide](docs/nano20k-install.md). To make the same file from source, see
+[the build guide](docs/nano20k-build.md).
+
 ### The Next core
 
 The Next core is the official ZX Spectrum Next core, merged file by file onto
@@ -273,7 +280,8 @@ explicit completion evidence.
 
 The repository has deterministic quality checks and fail-closed synthesis entry
 points. The Next core for the Console 138K is built by
-[`boards/console138k/build_zxnext.sh`](boards/console138k/build_zxnext.sh).
+[`boards/console138k/build_zxnext.sh`](boards/console138k/build_zxnext.sh). For the
+Tang Nano 20K, follow [its build guide](docs/nano20k-build.md).
 
 `make check` drives three external tools directly and fails without them, on
 either toolchain: `iverilog` for the Verilog testbenches, `ghdl` for the VHDL
