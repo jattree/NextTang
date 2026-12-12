@@ -40,7 +40,10 @@ entity zxnext is
       g_option             : unsigned(15 downto 0);
       -- NextTang: the 16K units of memory Layer 2 can read, passed to the
       -- layer2 entity.
-      g_layer2_units        : std_logic_vector(127 downto 0) := (others => '1')
+      g_layer2_units        : std_logic_vector(127 downto 0) := (others => '1');
+      -- NextTang: 1 samples SD/Pi SPI MISO half a CPU clock later (spi_master
+      -- g_miso_late), for boards whose SCK reaches the card late.
+      g_spi_miso_late       : integer := 0
    );
 
    -- g_option : build-time module options
@@ -230,6 +233,11 @@ entity zxnext is
       
       o_RAM_B_ADDR         : out std_logic_vector(20 downto 0);   -- 2MB memory space
       o_RAM_B_REQ_T        : out std_logic;                       -- toggle indicates memory request
+      -- NextTang: the Layer 2 read the core will make a few pixels from now
+      -- (layer2.vhd o_layer2_pf_*), for boards whose memory is too slow to
+      -- answer o_RAM_B_REQ_T on demand. Boards that do not need it leave it open.
+      o_RAM_B_PF_ADDR      : out std_logic_vector(20 downto 0);
+      o_RAM_B_PF_REQ_T     : out std_logic;
       i_RAM_B_DI           : in std_logic_vector(7 downto 0);     -- data read from memory
 
       -- Port C is read/write and lowest priority (Pi SPI slave)
@@ -292,13 +300,35 @@ entity zxnext is
       o_CPU_STOPPED        : out std_logic;
       i_CPU_BREAK          : in std_logic := '0';
       o_MMU                : out std_logic_vector(63 downto 0);   -- NextTang: NextREGs 0x57 down to 0x50
+      -- NextTang: for the rewind ring, each CPU or DMA write that bank 5 or
+      -- the first half of bank 7 (block RAM) actually takes: a one-clock
+      -- strobe with the 8K page (0A, 0B or 0E), the offset in it and the
+      -- byte. Debugger writes to those banks are not reported.
+      o_BANK_WR            : out std_logic;
+      o_BANK_WR_PAGE       : out std_logic_vector(7 downto 0);
+      o_BANK_WR_OFFSET     : out std_logic_vector(12 downto 0);
+      o_BANK_WR_DATA       : out std_logic_vector(7 downto 0);
       -- NextTang: RZX replay (rtl/debug/nexttang_rzx_player.vhd). While
       -- i_RZX_PLAY is high, every CPU I/O read takes i_RZX_IN_DATA and the
       -- CPU's maskable interrupt is i_RZX_INT alone. The byte takes the
-      -- place of the port data on the CPU's data input (cpu_di).
+      -- place of the port data on the CPU's data input (cpu_di), where it
+      -- adds nothing to the memory data's path.
       i_RZX_PLAY           : in std_logic := '0';
+      -- NextTang: frames exactly one HDMI frame long (zxula_timing's
+      -- i_frame_exact), for boards whose only output is HDMI from a 27 MHz
+      -- pixel clock that is 24/25 of the 28 MHz.
+      i_FRAME_EXACT        : in std_logic := '0';
       i_RZX_INT            : in std_logic := '0';
       i_RZX_IN_DATA        : in std_logic_vector(7 downto 0) := (others => '1');
+      -- NextTang: for the RZX recorder (rtl/debug/nexttang_rzx_logger.v), the
+      -- CPU's own M1, IORQ and RD (not the DMA's), and the byte of the last
+      -- CPU I/O read, held until the next. (Where the core exports the T80's
+      -- input register, o_SPEC256_DI, the recorder takes that instead.)
+      o_RZX_M1_n           : out std_logic;
+      o_RZX_IORQ_n         : out std_logic;
+      o_RZX_RD_n           : out std_logic;
+      o_RZX_INT_n          : out std_logic;   -- the CPU's maskable interrupt input
+      o_RZX_IN_DATA        : out std_logic_vector(7 downto 0);
       
       o_GPIO               : out std_logic_vector(27 downto 0);
       o_GPIO_EN            : out std_logic_vector(27 downto 0);   -- 0 = high Z
@@ -434,6 +464,7 @@ architecture rtl of zxnext is
    signal cpu_debug_lastM        : std_logic;
    signal cpu_debug_pause        : std_logic;   -- NextTang: the Pi debug slave wants the CPU stopped
    signal cpu_debug_next_pc      : std_logic_vector(15 downto 0) := (others => '0');   -- NextTang
+   signal rzx_in_data            : std_logic_vector(7 downto 0) := (others => '1');    -- NextTang: RZX recorder
 
    signal dma_wait_n             : std_logic;
    signal dma_busrq_n            : std_logic;
@@ -924,6 +955,7 @@ architecture rtl of zxnext is
    signal sram_req_d             : std_logic := '1';
    signal sram_req_t             : std_logic;
    signal sram_wait_n            : std_logic := '1';
+   signal cpu_wait_before        : std_logic := '0';   -- NextTang: i_CPU_WAIT at the previous CPU cycle
    
    signal bootrom_do             : std_logic_vector(7 downto 0);
 
@@ -1620,6 +1652,10 @@ signal cpu_bank7_do_dly    : std_logic_vector(7 downto 0);  -- **** unexplainabl
    signal phc                    : unsigned(8 downto 0);
    signal whc                    : unsigned(8 downto 0);
    signal wvc                    : unsigned(8 downto 0);
+   -- NextTang: Layer 2 lookahead
+   signal phc_la                 : unsigned(8 downto 0);
+   signal whc_la                 : unsigned(8 downto 0);
+   signal wvc_la                 : unsigned(8 downto 0);
    signal cvc                    : unsigned(8 downto 0);
    signal rgb_hsync_n            : std_logic;
    signal rgb_vsync_n            : std_logic;
@@ -2034,6 +2070,32 @@ end generate;
    o_CPU_STOPPED <= not z80_busak_n;      -- NextTang
    o_MMU <= MMU7 & MMU6 & MMU5 & MMU4 & MMU3 & MMU2 & MMU1 & MMU0;   -- NextTang
 
+   -- NextTang: the block RAM writes the core makes (see o_BANK_WR): bank 5's
+   -- registered write (b5w_*), or bank 7's write in its scheduled clock.
+   o_BANK_WR <= b5w_pend or (cpu_bank7_sched and cpu_bank7_we);
+   o_BANK_WR_PAGE <= ("0000101" & b5w_addr(13)) when b5w_pend = '1' else X"0E";
+   o_BANK_WR_OFFSET <= b5w_addr(12 downto 0) when b5w_pend = '1' else cpu_a(12 downto 0);
+   o_BANK_WR_DATA <= b5w_data when b5w_pend = '1' else cpu_do;
+
+   -- NextTang: RZX recorder taps. The CPU latches an I/O read's byte in T3;
+   -- this keeps the last byte on the bus while a CPU I/O read is under way,
+   -- which is that byte once the read ends. It does the same during an
+   -- opcode fetch, so the recorder can tell prefixes from whole instructions.
+   o_RZX_M1_n <= z80_m1_n;
+   o_RZX_IORQ_n <= z80_iorq_n;
+   o_RZX_RD_n <= z80_rd_n;
+   o_RZX_INT_n <= z80_int_n;
+   process (i_CLK_28)
+   begin
+      if rising_edge(i_CLK_28) then
+         if (z80_iorq_n = '0' and z80_rd_n = '0' and z80_m1_n = '1' and dma_holds_bus = '0') or
+            (z80_mreq_n = '0' and z80_rd_n = '0' and z80_m1_n = '0') then
+            rzx_in_data <= cpu_di;
+         end if;
+      end if;
+   end process;
+   o_RZX_IN_DATA <= rzx_in_data;
+
 gen_cpu_00: if (g_option(1 downto 0) = "00") generate
 
    cpu_mod: entity work.T80na
@@ -2428,7 +2490,10 @@ end generate;
          if cpu_m1_n = '0' and im2_ieo = '0' then
             cpu_di <= im2_vector;
          elsif i_RZX_PLAY = '1' and cpu_m1_n = '1' and dma_holds_bus = '0' then
-            cpu_di <= i_RZX_IN_DATA;   -- NextTang: RZX replay, the recorded byte
+            -- NextTang: an I/O read while a recording plays takes the
+            -- recorded byte. Here, among the port sources, it adds nothing
+            -- to the memory data's path to the CPU.
+            cpu_di <= i_RZX_IN_DATA;
          elsif port_internal_rd_response = '1' and bus_iorq_ula = '0' then
             cpu_di <= port_rd_dat;
          elsif expbus_eff_en = '1' and expbus_eff_disable_io = '0' then
@@ -2596,16 +2661,25 @@ end generate;
    pulse_count_end <= pulse_count(5) and (machine_timing_48 or machine_timing_p3 or pulse_count(2));
 
    -- NextTang: cycles in which main memory holds the CPU through i_CPU_WAIT
-   -- do not count towards the pulse. The Z80 only samples INT at the end of
-   -- an instruction, and a board memory that waits longer than the pulse would
-   -- otherwise hide it completely. Nothing drives i_CPU_WAIT on a Next, so
-   -- its pulse is unchanged.
+   -- for longer than the official board would do not count towards the
+   -- pulse. The Z80 only samples INT at the end of an instruction, and a
+   -- board memory that waits longer than the pulse would otherwise hide it
+   -- completely. Nothing drives i_CPU_WAIT on a Next, so its pulse is
+   -- unchanged.
+   -- Only a CPU cycle that finds i_CPU_WAIT up for the second time running is
+   -- left out. The first is either no wait state at all (at 3.5 to 14 MHz the
+   -- board's wait is up at the start of T2 and gone before the CPU samples
+   -- it) or the one wait state the official board has too (28 MHz reads).
+   -- Leaving out every cycle with i_CPU_WAIT up, as until 2026-11-21, made
+   -- the pulse about 37 T-states long instead of 32 for code in main memory
+   -- on the Nano 20K (measured with handlers of known length).
    process (i_CLK_CPU)
    begin
       if rising_edge(i_CLK_CPU) and i_CPU_CEN_R = '1' then
+         cpu_wait_before <= i_CPU_WAIT;
          if pulse_int_n = '1' then
             pulse_count <= (others => '0');
-         elsif pulse_count_end = '0' and i_CPU_WAIT = '0' then
+         elsif pulse_count_end = '0' and not (i_CPU_WAIT = '1' and cpu_wait_before = '1') then
             pulse_count <= pulse_count + 1;
          end if;
       end if;
@@ -3851,6 +3925,9 @@ end generate;
    -- NextTang: the MiSTer-era SPI master, with clock enables; the official
    -- core's rewritten one (for 3.02) is not adopted yet.
    spi_master_mod: entity work.spi_master
+   generic map (
+      g_miso_late    => g_spi_miso_late   -- NextTang
+   )
    port map (
       clock_i        => i_CLK_CPU,
       cen_r_i        => i_CPU_CEN_R,   -- NextTang
@@ -4999,6 +5076,10 @@ end generate;
       
       i_whc                => std_logic_vector(whc),
       i_wvc                => std_logic_vector(wvc),
+
+      i_phc_la             => std_logic_vector(phc_la),   -- NextTang
+      i_whc_la             => std_logic_vector(whc_la),   -- NextTang
+      i_wvc_la             => std_logic_vector(wvc_la),   -- NextTang
       
       i_layer2_en          => port_123b_layer2_en,
       i_resolution         => nr_70_layer2_resolution,
@@ -5016,6 +5097,8 @@ end generate;
       
       o_layer2_sram_addr   => layer2_addr_eff,
       o_layer2_req_t       => layer2_req_t,
+      o_layer2_pf_addr     => o_RAM_B_PF_ADDR,            -- NextTang
+      o_layer2_pf_req_t    => o_RAM_B_PF_REQ_T,           -- NextTang
       i_layer2_sram_di     => i_RAM_B_DI,
       
       o_layer2_en          => layer2_pixel_en,
@@ -7781,6 +7864,7 @@ end generate;
       i_timing           => eff_nr_03_machine_timing,
       
       i_cu_offset        => nr_64_copper_offset,
+      i_frame_exact      => i_FRAME_EXACT,   -- NextTang
       
       -- 7 MHz doman
    
@@ -7804,6 +7888,10 @@ end generate;
       o_wvc              => wvc,
       
       o_phc              => phc,
+
+      o_whc_la           => whc_la,                       -- NextTang
+      o_wvc_la           => wvc_la,                       -- NextTang
+      o_phc_la           => phc_la,                       -- NextTang
       
       -- 28 MHz domain
       

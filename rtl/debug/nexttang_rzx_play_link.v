@@ -25,10 +25,13 @@
 //                     the CPU (a rewind: the host replays up to a frame and
 //                     the recording carries on from there)
 //
-// The host ends the stream with one more frame header that is not to be
-// played (FF FF 00 00) before FE 01: the player takes a header only when the
-// frame before it has ended, so the buffer is empty exactly when the last
-// real frame is over.
+// The host ends the stream with the first three bytes of one more frame
+// header (FF FF 00) and then FE 01: the player takes header bytes only when
+// the frame before has ended, so the buffer is empty exactly when the last
+// real frame is over, and by then the end is known, so playing stops on the
+// spot with the CPU still held for the header. (A whole header before the
+// end code left a gap: a replay of a frame or two could finish, take the
+// header and run on before FE 01 arrived.)
 //
 // The stream is the player's: per frame, fetch count (2 bytes), IN count
 // (2 bytes), the IN bytes. While `taking` is high the bytes are this
@@ -120,8 +123,9 @@ module nexttang_rzx_play_link #(
     // Transmitter: one byte at a time from a three-byte queue (the frame
     // byte, or the three end bytes).
     localparam integer BIT_CLOCKS_I = CLOCK_HZ / BAUD_RATE;
-    localparam [15:0] BIT_CLOCKS = BIT_CLOCKS_I[15:0];
-    reg [15:0] bit_timer = 16'd0;
+    localparam integer BIT_W = $clog2(BIT_CLOCKS_I);          // as wide as its limit, not 16 bits
+    localparam [BIT_W-1:0] BIT_LAST = BIT_CLOCKS_I - 1;
+    reg [BIT_W-1:0] bit_timer = {BIT_W{1'b0}};
     reg [3:0]  bits_left = 4'd0;
     reg [9:0]  shifter = 10'h3ff;
     reg [23:0] queue = 24'd0;
@@ -211,10 +215,10 @@ module nexttang_rzx_play_link #(
         if (playing_q && !playing)
             final_due <= 1'b1;
         if (bits_left != 4'd0) begin
-            if (bit_timer == 16'd0) begin
+            if (bit_timer == {BIT_W{1'b0}}) begin
                 shifter <= {1'b1, shifter[9:1]};
                 bits_left <= bits_left - 1'b1;
-                bit_timer <= BIT_CLOCKS - 1'b1;
+                bit_timer <= BIT_LAST;
             end else
                 bit_timer <= bit_timer - 1'b1;
         end else if (queued != 2'd0) begin
@@ -222,7 +226,7 @@ module nexttang_rzx_play_link #(
             queue <= {8'h00, queue[23:8]};
             queued <= queued - 1'b1;
             bits_left <= 4'd10;
-            bit_timer <= BIT_CLOCKS - 1'b1;
+            bit_timer <= BIT_LAST;
         end else if (final_due) begin
             queue <= {frames[15:8], frames[7:0], 5'b10000, ended_by_host, overflow, desync};
             queued <= 2'd3;
