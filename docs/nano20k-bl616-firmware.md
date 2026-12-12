@@ -12,13 +12,33 @@ NextTang's Nano image talks to the FPGA-Companion when built with
 `--companion 1` (see [`boards/nano20k/build_zxnext.sh`](../boards/nano20k/build_zxnext.sh)).
 NextTang never writes the FPGA Partner at `0x0`.
 
+## Connecting a keyboard, mouse and pad
+
+The BL616 is the USB host only when no PC is on the socket, so the board needs power
+from elsewhere. A USB-C splitter (an "OTG" adapter with a charging input and a USB-A
+socket) gives it both. For more than one device, the hub goes behind the splitter:
+
+```text
+charger --> USB-C splitter --> Nano's USB-C socket
+                 |
+                 +-- USB-A socket <-- hub <-- keyboard, mouse, pad
+```
+
+Tested on 2026-12-11 on a v3923 board with a DM CHB081 hub (`1a86:8095`), powered from
+the splitter: a low-speed keyboard, a mouse, and an SNES-style pad with all 12 buttons.
+
+Do not plug a hub with a charging input straight into the Nano. The CHB081 then powers
+the board, but the BL616 never sees it, with the plug either way up. The likely reason is
+that the Nano's socket always presents itself as a device to be powered, so the hub finds
+no host there; that has not been measured.
+
 ## What is on the reference board
 
 Board: Tang Nano 20K, revision **v3923**. The revision matters: v3921 and v3923
 connect the BL616's SPI to different pins (MISO GPIO 2 against 30, MOSI GPIO 3
 against 27), so each needs its own FPGA-Companion build.
 
-| | Before 2026-11-21 | Since 2026-11-21 |
+| | Before 2026-11-21 | 2026-11-21 to 2026-11-22 |
 | --- | --- | --- |
 | Program at `0x40000` | NextNano v1.0 release file `fpga_companion_tn20k_3923.bin` | FPGA-Companion built here from source |
 | Source | [RetroSilicon/NextNano releases](https://github.com/RetroSilicon/NextNano/releases) | [MiSTle-Dev/FPGA-Companion](https://github.com/MiSTle-Dev/FPGA-Companion) at commit [`c6eb3d6`](https://github.com/MiSTle-Dev/FPGA-Companion/commit/c6eb3d68eb6cf2681a8d11aeec672cb1865157cc) (`1.4.35-1-gc6eb3d6`, 2026-11-14), unmodified |
@@ -31,19 +51,30 @@ and does not contain it, and there are no build artefacts for the commit, so
 the file was built here. The change was made to help a USB mouse that did not
 work with the earlier file.
 
-Since then (checked 2026-11-22): FPGA-Companion release
-[v1.4.36](https://github.com/MiSTle-Dev/FPGA-Companion/releases/tag/v1.4.36)
-of 2026-11-20 contains that change and ships a ready-made
-`fpga_companion_nano20k_v3923.bin`. It also puts the BL616's keyboard handling
-back to the simpler path shared with the RP2040 (same messages to the FPGA),
-and improves USB storage start-up and the RTC. It has not been tried on the
-reference board, which still runs the file built here; a board being set up
-now can use the release file instead of building.
+**Since 2026-11-22** the board runs FPGA-Companion release
+[v1.4.36](https://github.com/MiSTle-Dev/FPGA-Companion/releases/tag/v1.4.36),
+which contains that change, built here with three NextTang changes (754,384 bytes,
+SHA-256 `33f98da050c605d2ea15153aef3a84f630db575d9b736054f4a7db86e34c708a`):
+
+- a HID parser fix and a clamp on mouse movement, both merged upstream since
+  ([#246](https://github.com/MiSTle-Dev/FPGA-Companion/pull/246),
+  [#247](https://github.com/MiSTle-Dev/FPGA-Companion/pull/247));
+- keyboard lock lights that the Companion switches itself when their key is pressed.
+
+Upstream took a different form of the lights
+([#248](https://github.com/MiSTle-Dev/FPGA-Companion/pull/248)), in which the core
+decides them. NextTang has the core's side of that, but it needs the FPGA to tell the
+Companion it is ready, and with the program above that answer stops every USB key
+(seen on the board on 2026-12-11). The Nano image therefore answers "not ready", the
+Companion keeps forwarding keys, and the core-driven lights stay off until the two are
+tested together. The unmodified release files have not been tried on the reference board.
 
 The FPGA-Companion is Apache-2.0 licensed. Its binary is not kept in this
 repository; build it as below.
 
 ### Evidence, and what is not yet tested
+
+For the `c6eb3d6` build:
 
 - The file that was on the chip was read back first and matched the NextNano
   v1.0 release file byte for byte.
@@ -62,8 +93,11 @@ repository; build it as below.
     counts for a slow 5 cm stroke in each of the four directions with the
     right sign, +531 and -1080 for fast flicks right and left, the left, right
     and middle buttons, and the wheel nibble changing.
-- **Not yet tested with the new file:** a joypad, and a keyboard and mouse
-  together on a hub.
+
+For the build now on the chip, on 2026-12-11 with NextTang commit `785eb13`: the
+keyboard, mouse and pad on a hub described above.
+
+**Not yet tested:** two pads at once, and lock lights driven by the core.
 
 ## Building the FPGA-Companion
 

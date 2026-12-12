@@ -3,7 +3,7 @@
 //
 // ZX Spectrum Next for the Tang Nano 20K (v3923): the board shell.
 //
-// Status: FIRST BUILD, never run on a Nano. What it has:
+// Status: runs on a v3923 board (see README.md, Current status). What it has:
 //
 //   clocks    rPLL 1: 27 MHz -> 84.375 MHz (SDRAM) and, through its
 //             divide-by-3 output, 28.125 MHz for the machine (0.45 percent
@@ -16,7 +16,7 @@
 //             set the status line's overrun flag.
 //   video     the official hdmi_frame (576p50 / 480p60 from the core's own
 //             frame, through a line buffer) into nexttang_tmds_encoder and
-//             OSER10 / TLVDS_OBUF, as DVI (no audio yet). The pixel clock
+//             OSER10 / TLVDS_OBUF. The pixel clock
 //             comes from the crystal, not locked to the core's frame as on
 //             the official board, so hdmi_frame re-locks every frame
 //             (G_RELOCK, a NextTang option): the counters jump a few lines
@@ -40,9 +40,9 @@
 //   keyboard  also a USB keyboard on the Nano's USB-C port through an OTG
 //             splitter, read by the BL616 running FPGA-Companion firmware
 //             (nexttang_companion_keyboard, build option COMPANION, off by
-//             default); simulated; on the board it boots 10 of 10 with no
-//             phantom keys; real keys not yet tested (they need the Nano off
-//             the laptop, since the BL616 stays a programmer with a PC on it).
+//             default). Keyboard, mouse and an SNES-style pad tested on the
+//             board through a hub behind the splitter (2026-12-11). Needs the
+//             Nano off the PC: the BL616 stays a programmer with one on it.
 // Capability limits on this part (2026-11-06 synthesis probe): no Spec256,
 // no Layer 2 block-RAM mirror, no DDR3 frame store or 720p scaler.
 
