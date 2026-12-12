@@ -26,13 +26,15 @@
 ## Current status
 
 > [!IMPORTANT]
-> The Console 138K runs the ZX Spectrum Next core. On official core 3.02.03,
-> NextZXOS boots from the SD card, Next games and classic 48K and 128K games
-> run, and Spec256 games play in 256 colours inside the Next core. On official
-> core 3.02.05, NextZXOS boots and the official Pi debug interface works with
-> NextTang's host debugger and hardware breakpoints. This tree joins the two:
-> Spec256 on 3.02.05 with the debugger. That combination is build-verified and
-> awaiting its hardware check. It is not yet a complete Next.
+> The Tang Console 138K and the Tang Nano 20K both run the ZX Spectrum Next
+> core, official core 3.02.05, and both boot NextZXOS from the SD card. There
+> is a [test core for the Nano 20K](#try-it-on-a-tang-nano-20k). On the 138K
+> the official Pi debug interface works with NextTang's host debugger and
+> hardware breakpoints. Next games, classic 48K and 128K games and Spec256
+> games in 256 colours were verified on the 138K on official core 3.02.03.
+> This tree carries Spec256 on 3.02.05 with the debugger: its Next side has
+> run on the board, and Spec256 has not been rerun on it. It is not yet a
+> complete Next.
 
 Evidence levels are kept apart throughout: **planned** means nothing is built
 yet; **simulation** means a testbench passes; **build** means the exact image
@@ -42,11 +44,11 @@ board, within the stated limits.
 | Feature | Board | Level | Notes |
 | --- | --- | --- | --- |
 | Next core, official 3.02.03 | Console 138K | Hardware | NextZXOS 2.09 boots from the card (10 of 10 repeat boots); 28, 14, 7 and 3.5 MHz; Next games at full speed; 48K and 128K games from tape files; 50 or 60 Hz HDMI; USB keyboard and joystick |
-| Next core, official 3.02.05 | Console 138K | Hardware | NextZXOS welcome screen with the debugger builds below. With the debugger off the merged core matches 3.02.03 cycle for cycle over 2,000,000 cycles in simulation. Broad game testing was done on 3.02.03 |
+| Next core, official 3.02.05 | Console 138K | Hardware | Image of 2026-12-11 (`main` with the Tang Nano 20K work merged, profile `diagnostic-ddr3`): NextZXOS v2.10 from the SD card; 19 of 19 on the board's feature pass (boot, LoRes, Layer 2, tilemap, NextBASIC, sprite, ULA+, ULANext, line interrupt, zxnDMA, CTC, Kempston joystick, beeper, three AY chips, DAC, Multiface NMI menu) in the second of two runs on 2026-12-12, the first failing one check on the fault named next; a USB keyboard types in NextBASIC; written to the board's flash and restarted from it. Known fault: about 1 debugger memory read in 50, straight after a program has run, returns a wrong value and a second read is right; cause not found. With the debugger off the merged core matches 3.02.03 cycle for cycle over 2,000,000 cycles in simulation. Broad game testing was done on 3.02.03 |
 | Spec256 inside the Next core | Console 138K | Hardware (on 3.02.03) | One `.256` per game, started from the NextZXOS browser by the `.SPEC256` dot command. In a recorded survey all 38 conversions tried loaded, showed colour and reached gameplay; that is a gameplay survey, not full-game compatibility |
 | Pi debug interface and host debugger | Console 138K | Hardware | Over the debug UART: pause, registers, memory, single steps and breakpoints on jump, call, return and relative-jump targets, optionally page-qualified; 17 of 19 checks in dezogif_ng's DZRP conformance subset (the two sprite commands are not reachable). DeZog itself in VS Code not yet tried |
-| Combined 3.02.05 + Spec256 + debugger | Console 138K | Build | This tree. Hardware check pending |
-| Pi 5 over PCIe | Console 138K + Pi 5 | Hardware (test design) | 5 GT/s x1 link up at boot with no steps on the Pi, including from flash (a cold start of both boards linked once with the same fix); the Pi reads and writes FPGA memory, and the Tang writes into the Pi's RAM at 475 MB/s with every byte checked. The Next core over PCIe is not built yet. See [boards/console138k/pcie-pi5](boards/console138k/pcie-pi5/) |
+| Combined 3.02.05 + Spec256 + debugger | Console 138K | Hardware for the Next side; build for Spec256 | This tree; the image in the 3.02.05 row above is built from it. The debugger's pause, registers, memory, single step and NextREG access were used on that image on the board. Spec256 games have not been rerun on this combination |
+| Pi 5 over PCIe | Console 138K + Pi 5 | Hardware (test design) | 5 GT/s x1 link up at boot with no steps on the Pi, including from flash (a cold start of both boards linked once with the same fix); the Pi reads and writes FPGA memory, and the Tang writes into the Pi's RAM at 475 MB/s with every byte checked. A Gen3 build links at 8 GT/s and writes at 935 MB/s with the Pi at its unofficial Gen3 setting; 5 GT/s stays the default. The Next core over PCIe is not built yet. See [boards/console138k/pcie-pi5](boards/console138k/pcie-pi5/) |
 | Next core | Tang Nano 20K (v3923) + Pi Zero W | Hardware | Official core 3.02.05 with HDMI picture and sound, NextZXOS from the SD card (System/Next 26.11, NextZXOS v2.10, firmware 1.45), and a USB keyboard, mouse and SNES-style pad through a USB hub and the onboard BL616 ([how to connect them](docs/nano20k-bl616-firmware.md#connecting-a-keyboard-mouse-and-pad)). Image of 2026-12-11 (commit `785eb13`): 20 of 20 on the feature pass (boot, sprites, tilemap, LoRes, Layer 2, ULA+, DMA, CTC, joystick, mouse, beeper, three AY chips, DAC, Multiface). The Pi Zero W's I2S audio comes out of the HDMI on the matching channels (checked on an image of the same day, commit `8bc2187`). Verified on November's images and still built in: the Pi as the debug interface over SPI (clean up to 3 MHz), the Pi as a Next accelerator over UART 1 with the official AlpineNext image (`.p3`, `.ximg`, `nextspi`), and RZX recording with rewind checkpoints kept on the board. Main memory is the board's SDRAM: code there ran at full speed up to 7 MHz, 94 to 98% at 14 MHz and 72 to 84% at 28 MHz ([measurements](docs/nano20k-cpu-timing.md), November). A real-time clock interface is built in but not verified. The image uses 97% of the GW2AR-18's logic blocks |
 | Next core | Console 60K | Planned | Build-only until a board is available. No build yet |
 | Official core 3.03.00 (System/Next 26.11) | — | Planned | Released as a binary only; its VHDL is not yet public. NextTang will follow when it is |
@@ -84,8 +86,8 @@ in [Episode 6](https://youtu.be/sYmfuHmmCgw) and the slower speeds in
 Bank 5's CPU-port write is registered, as proposed in
 [RetroSilicon/NextNano issue #14](https://github.com/RetroSilicon/NextNano/issues/14)
 for layout-dependent corruption on Gowin parts. NextTang has not seen that
-fault; the change matches the core without it cycle for cycle in simulation
-and is part of the pending hardware check.
+fault; the change matches the core without it cycle for cycle in simulation,
+and the 3.02.05 images verified on both boards carry it.
 
 ### Spec256 inside the Next core
 
@@ -131,7 +133,9 @@ Pi 5 links to the Console at 5 GT/s, x1, at boot, with no steps on the Pi:
 the Tang replays its SerDes boot registers once the Pi's reference clock is a
 steady 100 MHz, which clears the stuck state the Pi's 54 MHz boot clock left.
 The Pi reads and writes FPGA memory, and the Tang writes into the Pi's RAM at
-475 MB/s. Details and results are in
+475 MB/s. A Gen3 build of the same design links at 8 GT/s and writes at
+935 MB/s, with the Pi at a setting Raspberry Pi does not officially support
+on the Pi 5, so 5 GT/s stays the default. Details and results are in
 [boards/console138k/pcie-pi5](boards/console138k/pcie-pi5/). Not yet shown:
 the Next core or the debugger over PCIe.
 
