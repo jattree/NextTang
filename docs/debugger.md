@@ -117,3 +117,30 @@ offered and every step is a hardware single step; everything else is the same
 - ROM (MMU page FF) reads as FF through the debugger; the interface has no ROM
   access.
 - UART speed bounds bulk transfers (about 7 KB/s for reads).
+- The host can be handed a reply more than once. On the bench's USB serial
+  adapter (sold as an FT232R; Console 138K, Linux 7.3, 2026-12-12), opening
+  the port left the host being handed the last packet again and again: the
+  end of a stale status line, then the first reply, about 330,000 bytes a
+  second on a line that carries 11,520, until the next reply arrived. A bare
+  `open()` is enough to start it (20 of 20 sessions); with the port kept open
+  it did not happen (0 of 40). How often it happens changes from run to run:
+  59 of 60 new sessions in one, 27 of 60 in another. The library used to take
+  the first header it found, so when a repeated packet held part of a reply
+  it returned other bytes as the data: NextREG 00, which is 0A, read as 01,
+  04, 30 or 35. That was 3 of 300 new sessions at the NextZXOS menu and 6 of
+  48 first reads after a restart from flash.
+
+  The library now checks the line once for each serial port it opens, before
+  the first command: it sends runs of the debug slave's no-operation command,
+  each a different length, until one reply arrives alone, with nothing in
+  front of it and nothing for 40 ms after it. On the same bench that took one
+  to four probes and 41 to 44 ms. The first command's reply then arrived
+  alone in 60 of 60 new sessions, and no read was wrong in 160 new sessions
+  or in 24 first reads after a restart. If no reply arrives alone in eight
+  tries it raises an error. A `tcp:` link is not checked: the relay reaches
+  the board over SPI and opens no serial port.
+
+  Whether the adapter or the driver is at fault is not proven. The kernel
+  reported `Unable to read latency timer: -32` for this adapter, and it hands
+  bytes over as they arrive, not every 16 ms; both point at the adapter not
+  being FTDI's own chip. Another adapter has not been tried.

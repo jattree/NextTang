@@ -142,6 +142,9 @@ class Breakpoints:
     def _send(self, slot: int, flags: int, address: int, page: int) -> None:
         if not 0 <= slot < 10 or not 0 <= address <= 0xFFFF:
             raise ValueError("breakpoint slot/address out of range")
+        check_line = getattr(self.link, "check_line", None)
+        if callable(check_line):
+            check_line()        # a newly opened port's first replies cannot be trusted: see uart.py
         self.link.write(b"B" + bytes([slot, flags, address >> 8, address & 0xFF, page & 0xFF]))
         if self.link.read_reply(b"\x01b", 1) != bytes([slot]):
             raise DebugError("wrong breakpoint slot in UART reply")

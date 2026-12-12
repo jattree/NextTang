@@ -599,6 +599,25 @@ class BreakpointsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 breakpoints.set(slot, address)
 
+    def test_the_line_is_checked_before_a_breakpoint_frame(self) -> None:
+        # A breakpoint frame can be the first thing sent on a newly opened
+        # port, and its reply is read the same way as any other.
+        calls: list[str] = []
+
+        class Link:
+            def check_line(self) -> None:
+                calls.append("check")
+
+            def write(self, data: bytes) -> None:
+                calls.append("write")
+
+            def read_reply(self, header: bytes, length: int) -> bytes:
+                calls.append("read")
+                return bytes([3])
+
+        Breakpoints(Link()).set(3, 0x8000)
+        self.assertEqual(calls, ["check", "write", "read"])
+
     def test_page_qualified_frames_include_page_zero_and_clear_qualification(self) -> None:
         model = FakePiDebug()
         breakpoints = Breakpoints(model)
