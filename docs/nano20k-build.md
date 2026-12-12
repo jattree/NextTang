@@ -10,6 +10,11 @@ run from a fresh clone on Linux on 2026-12-11.
   your `PATH`
 - Docker, to compile the Next's boot loader from its source
 
+Do not use Gowin EDA V1.9.12.04. The NanoMig project
+[found](https://github.com/MiSTle-Dev/NanoMig/commit/473d20dc) that it can ignore a connected
+signal and use the default value from the VHDL source instead. This core has many such
+defaults, and it has not been tried with that version.
+
 ## 1. Get the source
 
 ```bash
