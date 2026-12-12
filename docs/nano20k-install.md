@@ -1,0 +1,110 @@
+# Install NextTang on a Tang Nano 20K
+
+This puts the ZX Spectrum Next core on a Tang Nano 20K from a ready-made file:
+[`nexttang-nano20k-v3923-test1.fs`](https://github.com/jattree/NextTang/releases/tag/nano20k-test-1). To build
+that file yourself, see [Build the Nano 20K core](nano20k-build.md).
+
+This is a test release. It has been run on one board, a **v3923**. The version is printed on
+the board. A **v3921** has not been tried, and its USB chip is wired differently, so do not
+expect the USB keyboard to work there.
+
+## What you need
+
+- Tang Nano 20K, v3923
+- HDMI screen that accepts 576p at 50 Hz (or 480p at 60 Hz, see [Keys](#keys))
+- microSD card, formatted FAT32
+- USB keyboard
+- USB-C splitter: one USB-C plug for the Nano, a charging input, and a USB-A socket
+- USB charger
+- A PC with a USB cable, to load the core
+
+A USB hub for a mouse and a pad is optional. So is a Pi Zero W: the same file works with one
+fitted. It has been run with the Pi on and with the Pi shut down, but not yet with nothing
+on the header.
+
+## 1. Prepare the SD card
+
+The Next starts from its own system files. They are not included here.
+
+1. Download System/Next from <https://www.specnext.com/latestdistro/>.
+2. Copy everything in the archive to the top level of the FAT32 card.
+3. Put the card in the Nano.
+
+Tested with System/Next 26.11.
+
+## 2. Load the core
+
+Take any wires off the Nano's header pins first. The core uses some of those pins as
+outputs.
+
+The core replaces the one now in the Nano's flash. Keep that core's file if you want to go
+back. Going back is the same command with the other file.
+
+With the Nano plugged straight into the PC, using
+[openFPGALoader](https://github.com/trabucayre/openFPGALoader):
+
+```bash
+openFPGALoader -b tangnano20k -f nexttang-nano20k-v3923-test1.fs
+```
+
+To look before you write, leave out `-f`. The core then runs until the power goes off, and
+the flash is not touched. The USB keyboard does not work while a PC is attached.
+
+On Windows, Gowin Programmer can write the same file to the board's external flash. That
+route has not been tested by this project.
+
+## 3. Check the USB chip
+
+The USB keyboard goes through a second chip, the BL616, which must run
+[FPGA-Companion](https://github.com/MiSTle-Dev/FPGA-Companion). If a keyboard already works
+with NanoMig, MiSTeryNano or NextNano on this board, it is there.
+
+If not, follow [the USB chip guide](nano20k-bl616-firmware.md). It also lists which versions
+have been tested.
+
+## 4. Connect it up
+
+```text
+charger --> USB-C splitter --> Nano's USB-C socket
+                 |
+                 +-- USB-A socket <-- keyboard, or a hub with keyboard, mouse and pad
+```
+
+Do not plug a hub with its own charging input straight into the Nano. See
+[why](nano20k-bl616-firmware.md#connecting-a-keyboard-mouse-and-pad).
+
+After a few seconds the Sinclair Next screen appears, then the NextZXOS menu.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| F1 | Hard reset |
+| F3 | 50 Hz or 60 Hz picture. Press it if the screen stays black after the Next starts |
+| F4 | Soft reset |
+| F8 | CPU speed |
+| F9 | Multiface NMI menu |
+| F10 | Drive button (DivMMC NMI) |
+| Shift | CAPS SHIFT |
+| Ctrl or Alt | SYMBOL SHIFT |
+
+A pad works as a Kempston joystick in the left port. On an SNES-style pad, B is fire.
+
+## If something is wrong
+
+| What you see | Try |
+| --- | --- |
+| No picture | F3 for 60 Hz; another HDMI cable or screen |
+| Stops at the Next's first screen, or asks for a card | Check that the card is FAT32 and the files are at its top level |
+| No power through the splitter | Turn the USB-C plug over; try another charger |
+| Keyboard does nothing | Unplug the PC; plug the keyboard straight into the splitter; check step 3 |
+
+Please report what happens, good or bad, in an
+[issue](https://github.com/jattree/NextTang/issues). Say which board version, Companion
+version and System/Next version you have.
+
+## What is not there yet
+
+The [README](../README.md#current-status) lists what has been tested. In short: no Spec256 on
+this board, no Wi-Fi, no 9-pin joysticks on the header, and code in main memory runs slower
+than on a real Next at 14 and 28 MHz.

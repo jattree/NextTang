@@ -215,10 +215,10 @@ untouched. The result is not byte-identical to MiSTer's `bootrom.vhd`, and
 no SDCC version tried (3.8, 4.0, 4.2) reproduces it.
 
 The image and the VHDL `build_zxnext.sh --boot-image` renders from it stay in
-the build directory. Neither is committed, and nothing here distributes them;
-the generated VHDL carries the loader's notice, not this project's. Whether a
-released NextTang image may carry the loader is the open release question in
-the project wiki, not something this build decides.
+the build directory and are not committed; the generated VHDL carries the
+loader's notice, not this project's. Released Nano 20K cores do carry the
+loader, under its GPL-3.0-or-later terms (since 2026-12-11): each release
+attaches the loader's source at the pinned commit, with its `LICENSE`.
 
 ## Audit result
 
