@@ -128,6 +128,36 @@ class PrintSourcesTest(unittest.TestCase):
 
 
 class LintScriptTest(unittest.TestCase):
+    def test_next_profiles_lint_their_own_tops_without_vendor_inputs(self) -> None:
+        expected = {
+            "console138k/diagnostic": "nexttang_console138k_zxnext",
+            "console138k/diagnostic-ddr3": "nexttang_console138k_zxnext_ddr3",
+            "console138k/shared-ddr3": "nexttang_console138k_next_ddr3",
+            "nano20k/first": "nexttang_nano20k_zxnext",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            tool = Path(directory) / "verilator"
+            tool.write_text("""#!/bin/bash
+if [[ "$*" == *--version* ]]; then exit 0; fi
+for arg in "$@"; do
+    case "$arg" in
+        *.v|*.sv) [[ -f "$arg" ]] || exit 1 ;;
+    esac
+done
+[[ " $* " == *" --top-module $EXPECTED "* && "$*" == *"/$EXPECTED.v"* ]]
+""")
+            tool.chmod(0o755)
+            for profile, top in expected.items():
+                with self.subTest(profile=profile):
+                    done = subprocess.run(
+                        [LINT_SCRIPT, "--profile", profile],
+                        env=dict(os.environ, PATH=directory + os.pathsep + os.environ["PATH"],
+                                 EXPECTED=top, NEXTTANG_OSS_CAD_SUITE=directory),
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                    self.assertIn(top, done.stdout)
+
     def test_skips_when_verilator_is_absent(self) -> None:
         """Absent Verilator must SKIP, not fail: it is an optional tool, and a
         gate that fails on a missing optional tool blocks everyone who has not

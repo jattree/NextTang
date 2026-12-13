@@ -32,10 +32,11 @@ output_dir=
 vendor_source=
 boot_image=
 print_sources=0
+print_top=0
 
 usage() {
     printf '%s\n' 'usage: boards/console138k/build_zxnext.sh --toolchain vendor --profile diagnostic|diagnostic-ddr3|shared-ddr3 [--vendor-source ABSOLUTE_DIRECTORY] [--boot-image ABSOLUTE_FILE] --output ABSOLUTE_DIRECTORY'
-    printf '%s\n' '       boards/console138k/build_zxnext.sh --profile PROFILE [--vendor-source ABSOLUTE_DIRECTORY] --print-sources'
+    printf '%s\n' '       boards/console138k/build_zxnext.sh --profile PROFILE [--vendor-source ABSOLUTE_DIRECTORY] --print-sources|--print-plan'
 }
 
 while (($#)); do
@@ -52,6 +53,7 @@ while (($#)); do
             shift 2
             ;;
         --print-sources) print_sources=1; shift ;;
+        --print-plan) print_top=1; print_sources=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) printf 'console138k zxnext build: unknown argument: %s\n' "$1" >&2; usage >&2; exit 2 ;;
     esac
@@ -239,6 +241,7 @@ source_files+=(
 )
 
 if ((print_sources)); then
+    if ((print_top)); then printf '%s\n' "$base_name"; fi
     printf '%s\n' "${source_files[@]}"
     exit 0
 fi

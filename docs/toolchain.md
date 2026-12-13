@@ -47,11 +47,17 @@ locally supplied ROM or Gowin simulation library. Check the skip count.
 
 `make shell-lint` parses each script and runs ShellCheck when installed.
 `make hdl-lint` follows the profiles listed by
-`boards/console138k/build_spectrum48.sh --list-profiles`. It skips locally
+`boards/console138k/build_spectrum48.sh --list-profiles` and checks the Next
+wrappers for Console 138K (diagnostic, diagnostic-ddr3 and shared-ddr3)
+and Nano 20K (first). To check a single Next wrapper, run
+`scripts/hdl_lint.sh --profile console138k/shared-ddr3` or
+`scripts/hdl_lint.sh --profile nano20k/first`. It skips locally
 without Verilator, which CI requires. It looks on `PATH` and then in the OSS
 CAD Suite, while `make doctor` reports tools on `PATH` only. GHDL analysis
-is advisory. This gate does not cover the separate Next core drivers, vendor
-IP, timing closure or board operation.
+is advisory. Verilator treats VHDL and vendor IP as black boxes. Timing
+and board operation need separate checks. With GHDL and sjasmplus installed,
+`make check` also elaborates the current clock and Spec256 trace benches.
+Run the standalone simulations separately for behaviour checks.
 
 ## Gowin vendor flow
 

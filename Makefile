@@ -47,7 +47,7 @@ shell-lint: ## Parse shell scripts and run ShellCheck when it is installed.
 		printf '%s\n' 'shellcheck: SKIP (not installed)'; \
 	fi
 
-hdl-lint: ## Lint Console 138K Spectrum profiles when Verilator is installed.
+hdl-lint: ## Lint classic and Next board profiles when Verilator is installed.
 	@$(REPO_ROOT)/scripts/hdl_lint.sh
 
 hdl-lint-strict: ## As hdl-lint, but fail on width and unconnected-pin warnings too.
