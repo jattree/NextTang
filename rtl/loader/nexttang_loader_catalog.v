@@ -68,6 +68,16 @@ module nexttang_loader_catalog #(
     reg [7:0] candidate_length = 0, capture_index = 0;
     reg candidate_match = 0, scan_finished = 0;
     reg [55:0] suffix = 0;
+    // Counts include the full state (8 or 32). RAM indices are zero-based
+    // and are consumed only after checking count, selection or display_valid.
+    localparam integer ENTRY_BITS = MAX_ENTRIES > 1 ? $clog2(MAX_ENTRIES) : 1;
+    localparam integer NAME_BITS = $clog2(MAX_ENTRIES * MAX_NAME);
+    localparam [7:0] LABEL_BYTES = MAX_NAME[7:0];
+    wire [ENTRY_BITS-1:0] append_slot = file_count[ENTRY_BITS-1:0];
+    wire [ENTRY_BITS-1:0] selected_slot = selection[ENTRY_BITS-1:0] - 1'b1;
+    wire [ENTRY_BITS-1:0] display_slot = display_entry[ENTRY_BITS-1:0] - 1'b1;
+    wire [15:0] write_offset = append_slot * LABEL_BYTES + {8'd0, capture_index};
+    wire [15:0] read_offset = display_slot * LABEL_BYTES + {10'd0, display_name_index};
     reg [31:0] clusters [0:MAX_ENTRIES-1];
     reg [31:0] sizes [0:MAX_ENTRIES-1];
     reg [7:0] lengths [0:MAX_ENTRIES-1];
@@ -139,17 +149,17 @@ module nexttang_loader_catalog #(
     // A synchronous, single-address name read lets Gowin infer BSRAM.  An
     // asynchronous 1,536-byte table becomes a huge cross-chip mux and made the
     // otherwise modest loader unroutable beside the DDR hard interface.
-    reg [10:0] display_name_address=0;
-    reg [4:0] display_length_address=0;
+    reg [NAME_BITS-1:0] display_name_address=0;
+    reg [ENTRY_BITS-1:0] display_length_address=0;
     reg [5:0] display_name_index_q=0;
     reg display_basic_q=0,display_valid_q=0;
     always @(posedge display_clock) begin
-        display_name_address <= (display_entry-1)*MAX_NAME + display_name_index;
-        display_length_address <= display_entry-1'b1;
+        display_name_address <= read_offset[NAME_BITS-1:0];
+        display_length_address <= display_slot;
         display_name_index_q <= display_name_index;
         display_basic_q <= display_entry==0;
         display_valid_q <= display_entry!=0 && display_entry<=file_count &&
-                           display_name_index<MAX_NAME;
+                           {2'd0,display_name_index}<LABEL_BYTES;
         if (display_basic_q) begin
             display_name_length <= 5;
             if (MACHINE_KIND == 2) begin
@@ -190,7 +200,7 @@ module nexttang_loader_catalog #(
                 SCAN_ROOT:begin
                     if(storage_done)begin scan_finished<=1;if(games_cluster!=0)state<=START_GAMES;
                         else state<=FAILED;end
-                    else if(entry_valid&&(entry_attributes&8'h10))begin
+                    else if(entry_valid&&entry_attributes[4])begin
                         candidate_cluster<=entry_cluster;candidate_length<=entry_name_length;
                         capture_index<=0;entry_name_index<=0;
                         candidate_match<=entry_name_length==5;state<=CAPTURE_ROOT;end
@@ -208,7 +218,7 @@ module nexttang_loader_catalog #(
                 SCAN_GAMES:begin
                     if(storage_done)begin scan_finished<=1;if(target_cluster!=0)state<=START_TARGET;
                         else state<=FAILED;end
-                    else if(entry_valid&&(entry_attributes&8'h10))begin
+                    else if(entry_valid&&entry_attributes[4])begin
                         candidate_cluster<=entry_cluster;candidate_length<=entry_name_length;
                         capture_index<=0;entry_name_index<=0;
                         candidate_match<=entry_name_length==target_length();state<=CAPTURE_GAMES;end
@@ -227,7 +237,8 @@ module nexttang_loader_catalog #(
                     if(storage_done)begin menu_ready<=1;menu_active<=1;
                         selection <= (MACHINE_KIND == 2 && file_count != 0) ? 6'd1 : 6'd0;
                         state<=MENU;end
-                    else if(entry_valid&&!(entry_attributes&8'h18)&&file_count<MAX_ENTRIES)begin
+                    else if(entry_valid&&!entry_attributes[4]&&!entry_attributes[3]&&
+                            file_count<MAX_ENTRIES[5:0])begin
                         candidate_cluster<=entry_cluster;candidate_size<=entry_size;
                         candidate_length<=entry_name_length;
                         capture_index<=0;entry_name_index<=0;suffix<=0;state<=CAPTURE_FILE;end
@@ -235,18 +246,18 @@ module nexttang_loader_catalog #(
                 CAPTURE_FILE:begin
                     // Only the label is clipped. Decide the type from the actual
                     // end of the VFAT name, even on the 24-character Spec256 menu.
-                    if (capture_index < MAX_NAME)
-                        names[file_count*MAX_NAME+capture_index]<=entry_name_data;
+                    if (capture_index < LABEL_BYTES)
+                        names[write_offset[NAME_BITS-1:0]]<=entry_name_data;
                     suffix<={suffix[47:0],lower(entry_name_data)};
                     if(capture_index+1>=candidate_length)begin
                         if (supported_file) begin
-                            clusters[file_count]<=candidate_cluster;sizes[file_count]<=candidate_size;
-                            lengths[file_count]<=candidate_length>MAX_NAME?MAX_NAME:candidate_length;
-                            formats[file_count]<=candidate_format;
+                            clusters[append_slot]<=candidate_cluster;sizes[append_slot]<=candidate_size;
+                            lengths[append_slot]<=candidate_length>LABEL_BYTES?LABEL_BYTES:candidate_length;
+                            formats[append_slot]<=candidate_format;
                             file_count<=file_count+1'b1;
                         end
                         state<=SCAN_TARGET;
-                    end else if (capture_index == MAX_NAME-1 && candidate_length > MAX_NAME+8) begin
+                    end else if (capture_index == LABEL_BYTES-8'd1 && candidate_length > LABEL_BYTES+8'd8) begin
                         capture_index<=candidate_length-8'd8;
                         entry_name_index<=candidate_length-8'd8;
                     end else begin capture_index<=capture_index+1'b1;entry_name_index<=capture_index+1'b1;end
@@ -263,8 +274,8 @@ module nexttang_loader_catalog #(
                             (selection>=file_count?6'd0:selection+1'b1);
                         if(activate)begin
                             if(selection==0&&MACHINE_KIND!=2)begin basic_selected<=1;menu_active<=0;state<=RUNNING;end
-                            else begin file_cluster<=clusters[selection-1];file_size<=sizes[selection-1];
-                                content_format<=formats[selection-1];file_start<=1;content_start<=1;
+                            else begin file_cluster<=clusters[selected_slot];file_size<=sizes[selected_slot];
+                                content_format<=formats[selected_slot];file_start<=1;content_start<=1;
                                 menu_active<=0;state<=LOADING;end
                         end
                     end

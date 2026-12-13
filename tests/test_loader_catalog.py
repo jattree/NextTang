@@ -20,10 +20,17 @@ class LoaderCatalogTests(unittest.TestCase):
     def test_spec256_no_packs_ignores_navigation_and_enter(self) -> None:
         self.run_catalog(2, empty=True)
 
-    def run_catalog(self, kind: int, empty: bool = False) -> None:
+    def test_full_tables_address_the_last_file(self) -> None:
+        for kind in (0, 2):
+            with self.subTest(kind=kind):
+                self.run_catalog(kind, full=True)
+
+    def run_catalog(self, kind: int, empty: bool = False, full: bool = False) -> None:
         bench = r"""
 `timescale 1ns/1ps
-module testbench #(parameter KIND=0, EMPTY=0);
+module testbench #(parameter KIND=0, EMPTY=0, FULL=0);
+ localparam ENTRIES=KIND==2?8:32;
+ integer n;
  reg clock=0,reset=1,storage_ready=0,storage_busy=0,storage_done=0,storage_error=0;
  reg entry_valid=0;reg[7:0]entry_attributes=0;reg[31:0]entry_cluster=0,entry_size=0;
  reg[7:0]entry_name_length=0;wire[7:0]entry_name_index;reg[7:0]name[0:47];
@@ -35,7 +42,7 @@ module testbench #(parameter KIND=0, EMPTY=0);
  wire[7:0]content_byte;wire[31:0]content_offset;wire content_valid,content_done;
  wire[2:0]content_format;wire error;integer i;
  always #5 clock=~clock;
- nexttang_loader_catalog #(.MACHINE_KIND(KIND),.MAX_ENTRIES(4),.MAX_NAME(24))dut(.*);
+ nexttang_loader_catalog #(.MACHINE_KIND(KIND),.MAX_ENTRIES(ENTRIES),.MAX_NAME(KIND==2?24:48))dut(.*);
  task set_name(input integer length,input [8*48-1:0]text_value);
   begin entry_name_length=length;for(i=0;i<48;i=i+1)name[i]=
     i<length?text_value[(length-1-i)*8+:8]:0;end endtask
@@ -55,7 +62,21 @@ module testbench #(parameter KIND=0, EMPTY=0);
   else set_name(9,"Classic48");
   emit(8'h10,32'd34,0);finish_scan();
   wait(directory_start);#1;if(directory_cluster!=34)$fatal(1,"target cluster %0d",directory_cluster);
-  if(KIND==2)begin
+  if(FULL)begin
+   for(n=1;n<=ENTRIES+1;n=n+1)begin
+    if(KIND==2) set_name(6,"X.ntsp");
+    else set_name(5,"X.tap");
+    if(n==ENTRIES)name[0]="Z";
+    emit(8'h20,100+n,590624);
+   end
+   finish_scan();wait(menu_ready);#1;
+   if(file_count!=ENTRIES)$fatal(1,"full count");
+   pulse_up();#1;if(selection!=ENTRIES)$fatal(1,"last selection");
+   display_entry=ENTRIES;display_name_index=0;repeat(2)@(posedge clock);#1;
+   if(display_name_data!="Z"||display_name_length!=(KIND==2?6:5))$fatal(1,"last label");
+   pulse_activate();#1;
+   if(!file_start||file_cluster!=100+ENTRIES)$fatal(1,"last dispatch");
+  end else if(KIND==2)begin
    set_name(9,"First.SNA");emit(8'h20,60,590624);
    set_name(7,"Raw.256");emit(8'h20,61,590624);
    set_name(11,"Trainer.pok");emit(8'h20,62,590624);
@@ -106,7 +127,8 @@ endmodule
             source.write_text(bench, encoding="ascii")
             compiled = subprocess.run(
                 ["iverilog", "-g2012", "-Wall", "-s", "testbench",
-                 f"-Ptestbench.KIND={kind}", f"-Ptestbench.EMPTY={int(empty)}", "-o",
+                 f"-Ptestbench.KIND={kind}", f"-Ptestbench.EMPTY={int(empty)}",
+                 f"-Ptestbench.FULL={int(full)}", "-o",
                  str(output), str(RTL), str(source)], cwd=REPO_ROOT,
                 capture_output=True, text=True, check=False)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
