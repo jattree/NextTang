@@ -118,6 +118,32 @@ class SdRomLoaderTests(unittest.TestCase):
 """
         self.assertIn("SD_ROM_LOADER_PASS", run_bench(1, body))
 
+    def test_incomplete_or_failed_stream_cannot_release_the_cpu(self) -> None:
+        for case, stimulus in {
+            "truncated": "stream_rom(16383);",
+            "gap": "storage_file_valid=1; storage_file_offset=1;",
+            "read error on done": "storage_done=1; storage_error=1;",
+            "duplicate": """storage_file_valid=1; storage_file_offset=0;
+                             @(negedge clock); storage_file_offset=0;""",
+        }.items():
+            with self.subTest(case=case):
+                body = r"""
+ initial begin
+  repeat(3)@(posedge clock);reset=0;storage_ready=1;
+  expect_directory(0);set_name(8,"machines");emit(8'h10,20,0);finish_scan();
+  expect_directory(20);set_name(8,"nexttang");emit(8'h10,30,0);finish_scan();
+  expect_directory(30);set_name(4,"roms");emit(8'h10,40,0);finish_scan();
+  expect_directory(40);set_name(6,"48.rom");emit(8'h20,71,16384);finish_scan();
+  wait(file_start); @(negedge clock);
+  @STIMULUS@
+  repeat(4)@(posedge clock);#1;
+  if(done||!error||active||rom_write_enable||directory_start||file_start)
+    $fatal(1,"invalid stream did not fail closed");
+  $display("BAD_ROM_REJECTED");$finish;
+ end
+"""
+                self.assertIn("BAD_ROM_REJECTED", run_bench(1, body.replace("@STIMULUS@", stimulus)))
+
     def test_missing_folder_file_and_wrong_size_each_raise_their_code(self) -> None:
         body = r"""
  initial begin

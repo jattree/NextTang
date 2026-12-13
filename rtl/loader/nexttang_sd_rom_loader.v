@@ -50,6 +50,13 @@ module nexttang_sd_rom_loader #(
                      FINISHED=5, FAILED=6;
     reg [2:0] state = WAIT;
     reg [2:0] level = 0;             // 0..2 folders, 3.. ROM files
+    // File size is directory metadata. Count actual bytes and require
+    // monotonic offsets before letting the catalog see a usable ROM.
+    reg [14:0] received = 0;
+    wire stream_fault = state == STREAM && (
+        (storage_file_valid && (received == 15'd16384 ||
+                                storage_file_offset != {17'd0, received})) ||
+        (storage_done && received != (storage_file_valid ? 15'd16383 : 15'd16384)));
     reg [31:0] current_cluster = 0;  // folder being scanned
     reg [31:0] candidate_cluster = 0, candidate_size = 0;
     reg [31:0] found_cluster = 0, found_size = 0;
@@ -105,7 +112,7 @@ module nexttang_sd_rom_loader #(
 
     always @(posedge clock) begin
         if (reset) begin
-            state <= WAIT; level <= 0; current_cluster <= 0;
+            state <= WAIT; received <= 0; level <= 0; current_cluster <= 0;
             directory_start <= 0; directory_cluster <= 0; entry_name_index <= 0;
             file_start <= 0; file_cluster <= 0; file_size <= 0;
             rom_write_enable <= 0; rom_write_index <= 0; rom_write_address <= 0;
@@ -115,10 +122,9 @@ module nexttang_sd_rom_loader #(
             candidate_match <= 0; found <= 0; scan_finished <= 0;
         end else begin
             directory_start <= 0; file_start <= 0; rom_write_enable <= 0;
-            if (storage_error && state != FINISHED && state != FAILED) begin
+            if ((storage_error || stream_fault) && state != FINISHED && state != FAILED) begin
                 error <= 1; active <= 0; state <= FAILED;
-            end
-            case (state)
+            end else case (state)
                 WAIT: if (storage_ready) begin level <= 0; state <= START; end
                 START: begin
                     directory_cluster <= level == 0 ? 32'd0 : current_cluster;
@@ -139,7 +145,7 @@ module nexttang_sd_rom_loader #(
                             state <= FAILED;
                         end else begin
                             file_cluster <= found_cluster; file_size <= ROM_SIZE;
-                            file_start <= 1; state <= STREAM;
+                            received <= 0; file_start <= 1; state <= STREAM;
                         end
                     end else if (entry_valid && !found && entry_kind_ok &&
                                  entry_name_length == expected_length(level)) begin
@@ -166,7 +172,8 @@ module nexttang_sd_rom_loader #(
                     end
                 end
                 STREAM: begin
-                    if (storage_file_valid && storage_file_offset < ROM_SIZE) begin
+                    if (storage_file_valid) begin
+                        received <= received + 1'b1;
                         rom_write_enable <= 1;
                         rom_write_index <= level[0] ^ 1'b1;   // level 3 -> 0, 4 -> 1
                         rom_write_address <= storage_file_offset[13:0];
