@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Experimental v3921 with MiSTeryShield Pico, MiSTle-Dev/Boards 28edc8d.
+// Common oscillator, HDMI and SD wiring from nano20k_v3923.cst.
+// No onboard BL616 SPI, Pi, header UART, LED or joystick drivers.
+// 27 MHz crystal
+IO_LOC "clock_27" 4;
+IO_PORT "clock_27" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+
+// HDMI, true LVDS pairs (P, N)
+IO_LOC "tmds_clk_p" 33,34;
+IO_PORT "tmds_clk_p" IO_TYPE=LVDS25 PULL_MODE=NONE DRIVE=3.5 BANK_VCCIO=3.3;
+IO_LOC "tmds_d_p[0]" 35,36;
+IO_PORT "tmds_d_p[0]" IO_TYPE=LVDS25 PULL_MODE=NONE DRIVE=3.5 BANK_VCCIO=3.3;
+IO_LOC "tmds_d_p[1]" 37,38;
+IO_PORT "tmds_d_p[1]" IO_TYPE=LVDS25 PULL_MODE=NONE DRIVE=3.5 BANK_VCCIO=3.3;
+IO_LOC "tmds_d_p[2]" 39,40;
+IO_PORT "tmds_d_p[2]" IO_TYPE=LVDS25 PULL_MODE=NONE DRIVE=3.5 BANK_VCCIO=3.3;
+
+// microSD in SPI mode; DAT1 and DAT2 are held high
+IO_LOC "sd_clk" 83;
+IO_PORT "sd_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "sd_mosi" 82;
+IO_PORT "sd_mosi" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "sd_cs" 81;
+IO_PORT "sd_cs" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "sd_miso" 84;
+IO_PORT "sd_miso" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "sd_dat1" 85;
+IO_PORT "sd_dat1" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "sd_dat2" 80;
+IO_PORT "sd_dat2" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+
+// J7 positions 5 through 9. The Pico is SPI master.
+IO_LOC "companion_miso" 42;
+IO_PORT "companion_miso" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC "companion_mosi" 41;
+IO_PORT "companion_mosi" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "companion_cs_n" 56;
+IO_PORT "companion_cs_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "companion_sclk" 54;
+IO_PORT "companion_sclk" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_LOC "companion_irq_n" 51;
+IO_PORT "companion_irq_n" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC "amp_lrck" 55;
+IO_PORT "amp_lrck" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC "button[0]" 88;
+IO_PORT "button[0]" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "button[1]" 87;
+IO_PORT "button[1]" IO_TYPE=LVCMOS33 PULL_MODE=NONE;

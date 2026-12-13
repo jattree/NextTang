@@ -29,6 +29,7 @@ audio=1          # --audio 0 none, 1 HDMI, 2 the on-board amplifier, 3 both (nee
                  # 3 did not meet timing in any placement tried, 2026-11-12)
 status_line=0    # --status-line 1: the debug status line (about 1,000 cells; use with --audio 0)
 pi_pins=0        # --pi-pins 1: the Pi debug slave on a Pi Zero's SPI (header 25-28) instead
+pico_shield=0    # 1 = external MiSTeryShield Pico HID, 2 = HID and port 0
 companion=0      # --companion 1: a USB keyboard through the BL616's FPGA-Companion firmware; the
                  # Companion then takes the Nano's USB-C port as a host (no laptop debugger on it)
 word_cache=2     # --word-cache 2 or 4: the SDRAM service keeps that many words the CPU last read and
@@ -57,6 +58,7 @@ while (($#)); do
         --audio) [[ $# -ge 2 && $2 == [0-3] ]] || exit 2; audio=$2; shift 2 ;;
         --status-line) [[ $# -ge 2 && $2 == [01] ]] || exit 2; status_line=$2; shift 2 ;;
         --pi-pins) [[ $# -ge 2 && $2 == [01] ]] || exit 2; pi_pins=$2; shift 2 ;;
+        --pico-shield) [[ $# -ge 2 && $2 == [0-2] ]] || exit 2; pico_shield=$2; shift 2 ;;
         --companion) [[ $# -ge 2 && $2 == [01] ]] || exit 2; companion=$2; shift 2 ;;
         --esp-uart) [[ $# -ge 2 && $2 == [0-2] ]] || exit 2; esp_uart=$2; shift 2 ;;
         --word-cache) [[ $# -ge 2 && $2 == [024] ]] || exit 2; word_cache=$2; shift 2 ;;
@@ -71,7 +73,7 @@ while (($#)); do
         --print-sources) print_sources=1; shift ;;
         -h|--help)
             printf '%s\n' 'usage: boards/nano20k/build_zxnext.sh --profile skeleton|first [--print-sources] [--output DIR]' \
-                '       [--boot-image FILE] [--audio 0-3] [--status-line 0|1] [--pi-pins 0|1] [--companion 0|1] [--esp-uart 0-2] [--word-cache 0|2|4] [--pi-i2s 0|1] [--rzx 0-3] [--video-probe 0|1] [--rewind-ring 0|1] [--dirty-probe 0|1] [--divider-skew 0-4] [--rtc 0|1] [--place N] [--route N] [--map 1-4]'
+                '       [--boot-image FILE] [--audio 0-3] [--status-line 0|1] [--pi-pins 0|1] [--companion 0|1] [--pico-shield 0-2] [--esp-uart 0-2] [--word-cache 0|2|4] [--pi-i2s 0|1] [--rzx 0-3] [--video-probe 0|1] [--rewind-ring 0|1] [--dirty-probe 0|1] [--divider-skew 0-4] [--rtc 0|1] [--place N] [--route N] [--map 1-4]'
             exit 0 ;;
         *) printf 'nano20k zxnext build: unknown argument: %s\n' "$1" >&2; exit 2 ;;
     esac
@@ -81,6 +83,16 @@ done
     printf 'nano20k zxnext build: profile not implemented: %s (skeleton or first)\n' "$profile" >&2
     exit 2
 }
+
+constraints=nano20k_v3923.cst
+if ((pico_shield)); then
+    if ((pi_pins || pi_i2s || esp_uart || audio > 1 || status_line || rzx || rewind_ring || video_probe || dirty_probe)); then
+        echo "Pico shield requires Pi, direct ESP, amplifier and debug options off" >&2
+        exit 2
+    fi
+    companion=1
+    constraints=nano20k_v3921_pico.cst
+fi
 
 # The machine's sources come from the Console driver's list, so the two
 # boards cannot drift apart on what the shared machine is.
@@ -134,7 +146,7 @@ source_files+=(
     "$repo_root/rtl/audio/nexttang_zxnext_audio_pcm.v"
     "$repo_root/rtl/audio/nexttang_i2s_transmitter.v"
     "$repo_root/boards/nano20k/nexttang_nano20k_zxnext.v"
-    "$repo_root/boards/nano20k/nano20k_v3923.cst"
+    "$repo_root/boards/nano20k/$constraints"
     "$repo_root/boards/nano20k/nano20k_zxnext.sdc"
     "$repo_root/boards/nano20k/nano20k_zxnext.gsc"
 )
@@ -194,6 +206,12 @@ sed -e "s/^    localparam integer AUDIO = [0-3];/    localparam integer AUDIO = 
     -e "s/^    localparam integer DIRTY_PROBE = [01];/    localparam integer DIRTY_PROBE = $dirty_probe;/" \
     -e "s/^    localparam integer DIVIDER_SKEW = [0-4];/    localparam integer DIVIDER_SKEW = $divider_skew;/" \
     "$shell_source" >"$output_dir/nexttang_nano20k_zxnext.v"
+if ((pico_shield)); then
+    sed -i '1i`define NEXTTANG_PICO_SHIELD' "$output_dir/nexttang_nano20k_zxnext.v"
+    if ((pico_shield == 2)); then
+        sed -i '1i`define NEXTTANG_PICO_PORT' "$output_dir/nexttang_nano20k_zxnext.v"
+    fi
+fi
 for option in "AUDIO = $audio" "STATUS_LINE = $status_line" "PI_SPI_PINS = $pi_pins" "COMPANION = $companion" "ESP_UART = $esp_uart" "WORD_CACHE = $word_cache" \
               "PI_I2S = $pi_i2s" "RZX = $rzx" "VIDEO_PROBE = $video_probe" "REWIND_RING = $rewind_ring" "RTC = $rtc" "DIRTY_PROBE = $dirty_probe" "DIVIDER_SKEW = $divider_skew"; do
     grep -q "^    localparam integer $option;" "$output_dir/nexttang_nano20k_zxnext.v" || {
@@ -206,12 +224,20 @@ done
 if [[ "$status_line" == 0 ]]; then
     sdc_source="$repo_root/boards/nano20k/nano20k_zxnext.sdc"
     grep -v 'machine/status_uart/' "$sdc_source" >"$output_dir/nano20k_zxnext.sdc"
+    if ((pico_shield)); then
+        # No debugger drives port C on the shield. Only remove references
+        # to swept registers, preserving the port A setup and hold pair.
+        sed -i '/cpu\/z80n\/Debug_Release/d; s/ sdram\/c_op_\*//g' "$output_dir/nano20k_zxnext.sdc"
+    fi
     for i in "${!source_files[@]}"; do
         [[ "${source_files[$i]}" == "$sdc_source" ]] && source_files[i]="$output_dir/nano20k_zxnext.sdc"
     done
 fi
 printf 'word_cache=%s esp_uart=%s audio=%s status_line=%s pi_pins=%s companion=%s pi_i2s=%s rzx=%s video_probe=%s divider_skew=%s place=%s route=%s map=%s rtc=%s rewind_ring=%s dirty_probe=%s\n' "$word_cache" "$esp_uart" "$audio" "$status_line" "$pi_pins" "$companion" "$pi_i2s" "$rzx" "$video_probe" "$divider_skew" \
     "$place_option" "$route_option" "$map_option" "$rtc" "$rewind_ring" "$dirty_probe" >"$output_dir/build-options.txt"
+if ((pico_shield)); then
+    printf 'pico_shield=%s\n' "$pico_shield" >>"$output_dir/build-options.txt"
+fi
 sha256sum "${source_files[@]}" >"$output_dir/source-sha256.txt"
 {
     printf 'set_device -device_version C GW2AR-LV18QN88C8/I7\n'
