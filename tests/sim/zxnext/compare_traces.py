@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Compare two traces written by tb_zxnext_trace.vhd, cycle by cycle.
 
-Each trace logs the outputs only when they change, so both are replayed side by
-side and compared at every 28 MHz cycle. Reports the first cycle on which they
-differ, with the fields that differ there, and how many cycles each field
-differs on in total. Exit status 0 means identical over the shorter trace.
+Each trace logs changes and the final sample. Full comparisons require equal
+lengths. With --limit N, both traces must contain at least N cycles. Report
+the first difference and how many cycles each field differs on.
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -17,66 +17,84 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trace_fields  # noqa: E402
 
+WORD = re.compile(rf"[0-9A-FXZ]{{{(trace_fields.WIDTH + 3) // 4}}}", re.IGNORECASE)
+
 
 def changes(path: Path):
     with path.open() as trace:
         for line in trace:
             cycle, word = line.split()
-            yield int(cycle), word
+            if not WORD.fullmatch(word):
+                raise ValueError(f"{path}: invalid trace word at cycle {cycle}")
+            yield int(cycle), word.upper()
+
+
+def spans(path: Path):
+    """Yield (exclusive end cycle, word) for each run of identical outputs."""
+    rows = changes(path)
+    initial = next(rows, None)
+    if initial is None or initial[0] != 0:
+        raise ValueError(f"{path}: trace must start at cycle 0")
+    previous, previous_word = initial
+    for cycle, word in rows:
+        if cycle <= previous:
+            raise ValueError(f"{path}: trace cycles must increase")
+        yield cycle, previous_word
+        previous, previous_word = cycle, word
+    yield previous + 1, previous_word
 
 
 def compare(left: Path, right: Path, limit: int | None = None):
     """(first difference or None, per-field differing-cycle counts, cycles compared)."""
-    left_changes = changes(left)
-    right_changes = changes(right)
-    next_left = next(left_changes, None)
-    next_right = next(right_changes, None)
-    left_word = right_word = None
+    if limit is not None and limit <= 0:
+        raise ValueError("--limit must be positive")
+    left_spans = spans(left)
+    right_spans = spans(right)
+    left_run = next(left_spans)
+    right_run = next(right_spans)
     counts: Counter[str] = Counter()
     first = None
     cycle = 0
-    end = None
-    while True:
-        while next_left is not None and next_left[0] <= cycle:
-            left_word = next_left[1]
-            next_left = next(left_changes, None)
-        while next_right is not None and next_right[0] <= cycle:
-            right_word = next_right[1]
-            next_right = next(right_changes, None)
-        if next_left is None and next_right is None:
-            end = cycle
-            break
-        if limit is not None and cycle >= limit:
-            end = cycle
-            break
+    while left_run and right_run:
+        left_end, left_word = left_run
+        right_end, right_word = right_run
+        stop = min(left_end, right_end)
+        if limit is not None:
+            stop = min(stop, limit)
         if left_word != right_word:
             a = trace_fields.decode(left_word)
             b = trace_fields.decode(right_word)
             fields = [name for name in a if a[name] != b[name]]
-            counts.update(fields)
+            for name in fields:
+                counts[name] += stop - cycle
             if first is None:
                 first = (cycle, fields, a, b)
-        # Jump to the next change in either trace; nothing differs in between
-        # that was not already counted on this cycle, so count the span.
-        upcoming = [c for c in (next_left, next_right) if c is not None]
-        step_to = min(c[0] for c in upcoming)
-        if left_word != right_word and step_to > cycle + 1:
-            a = trace_fields.decode(left_word)
-            b = trace_fields.decode(right_word)
-            for name in a:
-                if a[name] != b[name]:
-                    counts[name] += step_to - cycle - 1
-        cycle = step_to
-    return first, counts, end
+        cycle = stop
+        if cycle == limit:
+            break
+        if cycle == left_end:
+            left_run = next(left_spans, None)
+        if cycle == right_end:
+            right_run = next(right_spans, None)
+    if limit is not None:
+        if cycle < limit:
+            raise ValueError(f"traces cover only {cycle} of {limit} requested cycles in common")
+    elif left_run or right_run:
+        shorter = left if left_run is None else right
+        raise ValueError(f"traces have different lengths: {shorter} ends after {cycle} cycles")
+    return first, counts, cycle
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("left", type=Path)
     parser.add_argument("right", type=Path)
-    parser.add_argument("--limit", type=int, help="compare only the first N cycles")
+    parser.add_argument("--limit", type=int, help="require and compare the first N cycles of both traces")
     args = parser.parse_args()
-    first, counts, end = compare(args.left, args.right, args.limit)
+    try:
+        first, counts, end = compare(args.left, args.right, args.limit)
+    except ValueError as exc:
+        parser.error(str(exc))
     if first is None:
         print(f"identical over {end} cycles")
         return 0

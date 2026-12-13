@@ -17,10 +17,15 @@
 # in parallel.
 #
 # Usage: tests/sim/zxnext/run_equivalence.sh [ORIGINAL_REV] [CYCLES]
+# The historical baseline 2f7feee predates the current core's port map.
+# Pass HEAD to compare the two clock modes of the current revision.
 set -euo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 original_rev=${1:-2f7feee}
+# An unknown revision would otherwise fall back to the local tree for
+# every single source and silently compare the tree with itself.
+original_rev=$(git -C "$repo_root" rev-parse --verify --end-of-options "$original_rev^{commit}")
 cycles=${2:-4500000}
 out="$repo_root/build/sim/equivalence"
 flags=(--std=08 -frelaxed -fsynopsys)
@@ -38,14 +43,8 @@ python3 "$repo_root/scripts/build_diagnostic_boot.py" \
     --source "$repo_root/firmware/clocktest/clocktest.asm" \
     --output "$out/bootrom.vhd"
 
-mapfile -t core_sources < <(
-    "$repo_root/boards/console138k/build_zxnext.sh" --profile diagnostic --print-sources |
-        grep -E '\.vhd$' | grep -v nexttang_diagnostic_bootrom
-)
-sim_sources=(
-    "$repo_root/rtl/clock/nexttang_zxnext_cpu_enables.vhd"
-    "$repo_root/tests/sim/zxnext/cpu_clock_reference_pkg.vhd"
-)
+# shellcheck source=trace_sources.bash
+source "$repo_root/tests/sim/zxnext/trace_sources.bash"
 
 # The original core: each source as it was at ORIGINAL_REV, where it existed.
 # Spec256's lanes need the current T80's ports, so the original goes without.

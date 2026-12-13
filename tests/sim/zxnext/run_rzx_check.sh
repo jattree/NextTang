@@ -3,7 +3,7 @@
 #
 # tb_zxnext_trace.vhd runs the clock test ROM (firmware/clocktest/clocktest.asm:
 # keyboard, port and NextREG reads, frame interrupts taken from HALT, all four
-# CPU speeds) in enables mode, three times, dumping the CPU's M1, IORQ, RD,
+# CPU speeds) in enables mode, four times, dumping the CPU's M1, IORQ, RD,
 # input register and R register each time:
 #
 #   record    normal inputs. rzx_check.py checks the frames against R and
@@ -40,15 +40,11 @@ mkdir -p "$out/lib"
 python3 "$repo_root/scripts/build_diagnostic_boot.py" \
     --source "$repo_root/firmware/clocktest/clocktest.asm" \
     --output "$out/bootrom.vhd"
-mapfile -t core_sources < <(
-    "$repo_root/boards/console138k/build_zxnext.sh" --profile diagnostic --print-sources |
-        grep -E '\.vhd$' | grep -v nexttang_diagnostic_bootrom
-)
+# shellcheck source=trace_sources.bash
+source "$repo_root/tests/sim/zxnext/trace_sources.bash"
+
 ghdl -i "${flags[@]}" --workdir="$out/lib" "$out/bootrom.vhd" "${core_sources[@]}" \
-    "$repo_root/rtl/clock/nexttang_zxnext_cpu_enables.vhd" \
-    "$repo_root/rtl/debug/nexttang_rzx_player.vhd" \
-    "$repo_root/tests/sim/zxnext/cpu_clock_reference_pkg.vhd" \
-    "$repo_root/tests/sim/zxnext/tb_zxnext_trace.vhd"
+    "${sim_sources[@]}" "$repo_root/tests/sim/zxnext/tb_zxnext_trace.vhd"
 ghdl -m "${flags[@]}" --workdir="$out/lib" tb_zxnext_trace >/dev/null
 
 run() {
@@ -62,10 +58,13 @@ run() {
     }
 }
 
-status=0
 run record
 echo "== record"
-python3 "$check" "$out/bus-record.txt" --keep "$out/logger" --write-stream "$out/stream.txt" || status=1
+# Only a validated recording has enough frames for the damaged replay.
+python3 "$check" "$out/bus-record.txt" --keep "$out/logger" --write-stream "$out/stream.txt" || {
+    echo "RZX_RUN FAIL"
+    exit 1
+}
 
 python3 - "$out/stream.txt" "$out/stream-damaged.txt" <<'PY'
 import sys
@@ -74,10 +73,13 @@ position = 0
 for _ in range(2):                       # skip frames 0 and 1
     position += 4 + (data[position + 2] | data[position + 3] << 8)
 count = data[position + 2] | data[position + 3] << 8
+if not count:
+    raise SystemExit("run_rzx_check: frame 2 has no IN byte to remove")
 del data[position + 4 + count - 1]       # frame 2's last IN byte
 data[position + 2], data[position + 3] = (count - 1) & 0xFF, (count - 1) >> 8
 open(sys.argv[2], "w").write("".join(f"{b:02x}\n" for b in data))
 PY
+status=0
 run control -gRZX_PERTURB=true &
 run replay -gRZX_PERTURB=true -gRZX_PLAY_FILE="$out/stream.txt" &
 run damaged -gRZX_PLAY_FILE="$out/stream-damaged.txt" &
