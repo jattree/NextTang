@@ -18,6 +18,16 @@
 
 `default_nettype none
 
+// The SD loader profiles read the machine ROMs from the card at boot instead
+// of baking the build's image in (rtl/loader/nexttang_sd_rom_loader.v), so a
+// published bitstream carries no Sinclair code.  Define NEXTTANG_BAKED_ROM to
+// keep the image for a diagnostic build.
+`ifdef NEXTTANG_CLASSIC_SD_LOADER
+`ifndef NEXTTANG_BAKED_ROM
+`define NEXTTANG_SD_ROM
+`endif
+`endif
+
 `ifndef NEXTTANG_SPECTRUM48_TOP
 `define NEXTTANG_SPECTRUM48_TOP nexttang_console138k_spectrum48
 `endif
@@ -537,6 +547,29 @@ module `NEXTTANG_SPECTRUM48_TOP #(
 
     wire [7:0] machine_rom_data_0;
 
+`ifdef NEXTTANG_SD_ROM
+    // Writable ROM filled from the card while the CPU is still held in reset.
+    // Port A takes the loader's bytes on sys_clk; port B serves the CPU.
+    wire sd_rom_write_enable, sd_rom_write_index;
+    wire [13:0] sd_rom_write_address;
+    wire [7:0] sd_rom_write_data;
+    wire [7:0] sd_rom_port_a_unused_0;
+
+    nexttang_block_ram #(
+        .ADDRESS_BITS(14),
+        .DATA_BITS(8),
+        .IMAGE("")
+    ) machine_rom_0 (
+        .clock(sys_clk),
+        .write_enable(sd_rom_write_enable && !sd_rom_write_index),
+        .write_address(sd_rom_write_address),
+        .write_data(sd_rom_write_data),
+        .read_data(sd_rom_port_a_unused_0),
+        .port_b_clock(cpu_clock),
+        .port_b_address(cpu_address[13:0]),
+        .port_b_data(machine_rom_data_0)
+    );
+`else
     nexttang_rom #(
         .ADDRESS_BITS(14),
         .IMAGE(ROM_IMAGE)
@@ -545,10 +578,29 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .address(cpu_address[13:0]),
         .data(machine_rom_data_0)
     );
+`endif
 
 `ifdef NEXTTANG_SPECTRUM128
     wire [7:0] machine_rom_data_1;
 
+`ifdef NEXTTANG_SD_ROM
+    wire [7:0] sd_rom_port_a_unused_1;
+
+    nexttang_block_ram #(
+        .ADDRESS_BITS(14),
+        .DATA_BITS(8),
+        .IMAGE("")
+    ) machine_rom_1 (
+        .clock(sys_clk),
+        .write_enable(sd_rom_write_enable && sd_rom_write_index),
+        .write_address(sd_rom_write_address),
+        .write_data(sd_rom_write_data),
+        .read_data(sd_rom_port_a_unused_1),
+        .port_b_clock(cpu_clock),
+        .port_b_address(cpu_address[13:0]),
+        .port_b_data(machine_rom_data_1)
+    );
+`else
     nexttang_rom #(
         .ADDRESS_BITS(14),
         .IMAGE(ROM_IMAGE_1)
@@ -557,6 +609,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .address(cpu_address[13:0]),
         .data(machine_rom_data_1)
     );
+`endif
 
     // 128K reset selects ROM 0 (editor/menu); bit 4 of 7FFD selects ROM 1,
     // the 48K BASIC half of the pair.
@@ -754,6 +807,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
 `endif
 
     nexttang_gowin_ddr3_ui_adapter memory_adapter (
+        .controller_request(),
         .clock(controller_clock),
         .reset(!controller_reset_n),
         .line_request(line_request),
@@ -1732,6 +1786,8 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .dbg_config_snapshot_valid(usb1_config_snapshot_valid),
         .dbg_full_speed(usb1_full_speed),
         .dbg_speed_sample(usb1_speed_sample),
+        .link_connected(), .report_seen(),
+        .dbg_trace(), .dbg_watchdog_pc(), .dbg_data0_handshake(), .dbg_idle_states(),
         .rom_addr(usb1_rom_address), .rom_dout(usb1_rom_data),
         .rom_en(usb1_rom_enable)
     );
@@ -1772,6 +1828,8 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .dbg_config_snapshot_valid(usb2_config_snapshot_valid),
         .dbg_full_speed(usb2_full_speed),
         .dbg_speed_sample(usb2_speed_sample),
+        .link_connected(), .report_seen(),
+        .dbg_trace(), .dbg_watchdog_pc(), .dbg_data0_handshake(), .dbg_idle_states(),
         .rom_addr(usb2_rom_address), .rom_dout(usb2_rom_data),
         .rom_en(usb2_rom_enable)
     );
@@ -1802,13 +1860,13 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .device_type(usb1_type), .modifiers(usb1_modifiers),
         .key1(usb1_key1), .key2(usb1_key2),
         .key3(usb1_key3), .key4(usb1_key4),
-        .key5(usb1_key5), .key6(usb1_key6), .keys(usb1_keyboard_keys)
+        .key5(usb1_key5), .key6(usb1_key6), .keys(usb1_keyboard_keys), .function_keys()
     );
     nexttang_usb_keyboard_matrix usb2_key_decode (
         .device_type(usb2_type), .modifiers(usb2_modifiers),
         .key1(usb2_key1), .key2(usb2_key2),
         .key3(usb2_key3), .key4(usb2_key4),
-        .key5(usb2_key5), .key6(usb2_key6), .keys(usb2_keyboard_keys)
+        .key5(usb2_key5), .key6(usb2_key6), .keys(usb2_keyboard_keys), .function_keys()
     );
 
     wire [4:0] usb1_kempston_async;
@@ -1934,11 +1992,63 @@ module `NEXTTANG_SPECTRUM48_TOP #(
     wire loader_activate=loader_input_sync[2]&&!loader_input_previous[2];
     wire loader_open_menu=loader_input_sync[3]&&!loader_input_previous[3];
 
+    wire catalog_directory_start,catalog_file_start,catalog_storage_ready;
+    wire[31:0]catalog_directory_cluster,catalog_file_cluster,catalog_file_size;
+    wire[7:0]catalog_entry_name_index;wire storage_file_pause;
+    wire rom_loader_error;wire[1:0]rom_loader_error_code;
+`ifdef NEXTTANG_SD_ROM
+    // The ROM loader owns the storage command bus until every image has
+    // landed; only then does the catalog see the volume as ready.  A ROM
+    // fault keeps the catalog idle, so the menu never offers a machine that
+    // cannot run, and the overlay shows the fault instead.
+    wire rom_directory_start,rom_file_start,rom_loader_active,rom_loader_done;
+    wire[31:0]rom_directory_cluster,rom_file_cluster,rom_file_size;
+    wire[7:0]rom_entry_name_index;
+    assign loader_directory_start=rom_loader_active?rom_directory_start:catalog_directory_start;
+    assign loader_directory_cluster=rom_loader_active?rom_directory_cluster:catalog_directory_cluster;
+    assign loader_file_start=rom_loader_active?rom_file_start:catalog_file_start;
+    assign loader_file_cluster=rom_loader_active?rom_file_cluster:catalog_file_cluster;
+    assign loader_file_size=rom_loader_active?rom_file_size:catalog_file_size;
+    assign loader_entry_name_index=rom_loader_active?rom_entry_name_index:catalog_entry_name_index;
+    assign storage_file_pause=rom_loader_active?1'b0:loader_file_pause;
+    assign catalog_storage_ready=loader_storage_ready&&rom_loader_done;
+    nexttang_sd_rom_loader #(
+`ifdef NEXTTANG_SPECTRUM128
+        .ROM_COUNT(2)
+`else
+        .ROM_COUNT(1)
+`endif
+    ) sd_rom_loader(
+        .clock(sys_clk),.reset(!machine_pll_locked),.storage_ready(loader_storage_ready),
+        .storage_done(loader_storage_done),.storage_error(loader_storage_error),
+        .directory_start(rom_directory_start),.directory_cluster(rom_directory_cluster),
+        .entry_valid(loader_entry_valid),.entry_attributes(loader_entry_attributes),
+        .entry_cluster(loader_entry_cluster),.entry_size(loader_entry_size),
+        .entry_name_length(loader_entry_name_length),.entry_name_index(rom_entry_name_index),
+        .entry_name_data(loader_entry_name_data),.file_start(rom_file_start),
+        .file_cluster(rom_file_cluster),.file_size(rom_file_size),
+        .storage_file_byte(loader_storage_file_byte),.storage_file_offset(loader_storage_file_offset),
+        .storage_file_valid(loader_storage_file_valid),.rom_write_enable(sd_rom_write_enable),
+        .rom_write_index(sd_rom_write_index),.rom_write_address(sd_rom_write_address),
+        .rom_write_data(sd_rom_write_data),.active(rom_loader_active),.done(rom_loader_done),
+        .error(rom_loader_error),.error_code(rom_loader_error_code));
+`else
+    assign loader_directory_start=catalog_directory_start;
+    assign loader_directory_cluster=catalog_directory_cluster;
+    assign loader_file_start=catalog_file_start;
+    assign loader_file_cluster=catalog_file_cluster;
+    assign loader_file_size=catalog_file_size;
+    assign loader_entry_name_index=catalog_entry_name_index;
+    assign storage_file_pause=loader_file_pause;
+    assign catalog_storage_ready=loader_storage_ready;
+    assign rom_loader_error=1'b0;assign rom_loader_error_code=2'b0;
+`endif
+
     nexttang_fat32_storage storage(
         .clock(sys_clk),.reset(!machine_pll_locked),
         .directory_start(loader_directory_start),.directory_cluster(loader_directory_cluster),
         .file_start(loader_file_start),.file_cluster(loader_file_cluster),.file_size(loader_file_size),
-        .file_pause(loader_file_pause),.entry_valid(loader_entry_valid),
+        .file_pause(storage_file_pause),.entry_valid(loader_entry_valid),
         .entry_attributes(loader_entry_attributes),.entry_cluster(loader_entry_cluster),
         .entry_size(loader_entry_size),.entry_name_length(loader_entry_name_length),
         .entry_name_index(loader_entry_name_index),.entry_name_data(loader_entry_name_data),
@@ -1957,14 +2067,14 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .MACHINE_KIND(0)
 `endif
     ) loader_catalog(
-        .clock(sys_clk),.reset(!machine_pll_locked),.storage_ready(loader_storage_ready),
+        .clock(sys_clk),.reset(!machine_pll_locked),.storage_ready(catalog_storage_ready),
         .storage_busy(loader_storage_busy),.storage_done(loader_storage_done),
-        .storage_error(loader_storage_error),.directory_start(loader_directory_start),
-        .directory_cluster(loader_directory_cluster),.entry_valid(loader_entry_valid),
+        .storage_error(loader_storage_error),.directory_start(catalog_directory_start),
+        .directory_cluster(catalog_directory_cluster),.entry_valid(loader_entry_valid),
         .entry_attributes(loader_entry_attributes),.entry_cluster(loader_entry_cluster),
         .entry_size(loader_entry_size),.entry_name_length(loader_entry_name_length),
-        .entry_name_index(loader_entry_name_index),.entry_name_data(loader_entry_name_data),
-        .file_start(loader_file_start),.file_cluster(loader_file_cluster),.file_size(loader_file_size),
+        .entry_name_index(catalog_entry_name_index),.entry_name_data(loader_entry_name_data),
+        .file_start(catalog_file_start),.file_cluster(catalog_file_cluster),.file_size(catalog_file_size),
         .storage_file_byte(loader_storage_file_byte),.storage_file_offset(loader_storage_file_offset),
         .storage_file_valid(loader_storage_file_valid),.navigate_up(loader_nav_up),
         .navigate_down(loader_nav_down),.activate(loader_activate),.open_menu(loader_open_menu),
@@ -2254,6 +2364,9 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .reset(cpu_reset),
         .start(typing_finished),
         .clock_enable(cpu_wait_n),
+        // This instance reads the compiled tape image, never a stream.
+        .stream_data(8'd0), .stream_valid(1'b0), .stream_end(1'b0),
+        .stream_ready(), .first_data_bytes(),
         .ear(tape_ear),
         .active(tape_active),
         .finished(tape_finished),
@@ -2384,6 +2497,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
     wire [9:0]  vertical_position;
 
     nexttang_video_timing timing (
+        .alt_select(1'b0), .alt_active(),
         .pixel_clk(pixel_clock),
         .reset(pixel_reset),
         .hsync(timing_hsync),
@@ -2527,6 +2641,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
     wire output_frame_start = horizontal_position == 0 && vertical_position == 0;
 
     nexttang_framebuffer_scaler scaler (
+        .source_short(1'b0),
         .source_clock(clock_7),
         .source_reset(!machine_pll_locked),
         .source_frame_start(capture_frame_start),
@@ -2795,12 +2910,21 @@ module `NEXTTANG_SPECTRUM48_TOP #(
 `else
     wire loader_memory_fault = 1'b0;
 `endif
+`ifdef NEXTTANG_SPEC256_SD_PACK
+    // A rejected CRC/header holds the CPUs in reset. Keep the reason
+    // visible even after the menu has handed off to the decoder.
+    wire loader_pack_fault = loader_fault || (loader_menu_ready && loader_file_count == 0);
+`else
+    wire loader_pack_fault = 1'b0;
+`endif
     nexttang_loader_overlay loader_overlay(
         .clock(pixel_clock),
-        .enable(loader_menu_active||tape_fault||poke_fault||loader_memory_fault),
+        .enable(loader_pack_fault||loader_menu_active||tape_fault||poke_fault||loader_memory_fault||rom_loader_error),
         .ready(loader_menu_ready),
-        .error(loader_storage_error||loader_catalog_error||tape_fault||poke_fault||loader_memory_fault),
-        .diagnostic_code(loader_memory_fault?4'd9:(tape_fault||poke_fault)?4'd8:
+        .error(loader_pack_fault||loader_storage_error||loader_catalog_error||tape_fault||poke_fault||
+               loader_memory_fault||rom_loader_error),
+        .diagnostic_code(rom_loader_error?4'd10:loader_memory_fault?4'd9:
+                         loader_pack_fault?4'd6:(tape_fault||poke_fault)?4'd8:
                          loader_storage_error?{1'b0,loader_storage_diagnostic}:4'd0),
         .x(hdmi_x),.y(hdmi_y),
         .selection(loader_selection),.file_count(loader_file_count),
@@ -3176,7 +3300,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .reset(cpu_reset),
 `endif
         .flags(status_flags),
-        .value(status_value),
+        .value(status_value), .extra(160'd0),
         .transmit(debug_uart_tx)
     );
 `endif
@@ -3204,7 +3328,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .reset(cpu_reset),
 `endif
         .flags(status_flags),
-        .value(status_value),
+        .value(status_value), .extra(160'd0),
         .transmit(debug_uart_tx)
     );
 `endif
@@ -3216,5 +3340,9 @@ module `NEXTTANG_SPECTRUM48_TOP #(
                         !fault_calibration_lost ? 1'b0 : 1'b1;
 `endif
 endmodule
+
+`ifdef NEXTTANG_SD_ROM
+`undef NEXTTANG_SD_ROM
+`endif
 
 `default_nettype wire

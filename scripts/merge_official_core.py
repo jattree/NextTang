@@ -14,6 +14,9 @@ leaving conflict markers where a NextTang patch and an official change touch
 the same lines, and records the new official blobs in the TSV. It exits 1 if
 any file conflicts or an official file has gone, 0 otherwise.
 
+Pass --since PREVIOUS to list additions under cores/zxnext/src that the TSV
+does not cover. They need manual review and are never imported automatically.
+
 Rows whose source is "mister-kept" or "nexttang" are not merged; the report
 says whether their official counterpart changed so it can be looked at.
 """
@@ -66,14 +69,35 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--upstream", type=Path, required=True, help="clone of the official FPGA repository")
     parser.add_argument("--to", required=True, help="official revision to merge (branch, tag or commit)")
+    parser.add_argument("--since", help="previous upstream revision to check for new source files")
     parser.add_argument("--write", action="store_true", help="rewrite the merged files and the TSV")
     args = parser.parse_args()
 
-    to_commit = git(args.upstream, "rev-parse", "--verify", f"{args.to}^{{commit}}").strip()
+    def commit(revision: str) -> str:
+        try:
+            return git(args.upstream, "rev-parse", "--verify", "--end-of-options",
+                       f"{revision}^{{commit}}").strip()
+        except subprocess.CalledProcessError:
+            parser.error(f"upstream revision unavailable: {revision}")
+
+    to_commit = commit(args.to)
     with TSV.open(newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
         fields = reader.fieldnames
         rows = list(reader)
+
+    if args.since:
+        previous = commit(args.since)
+        # A rename can replace a followed unit. Show the destination even
+        # when the old path will separately be reported as GONE.
+        added = git(args.upstream, "diff", "--no-renames", "--diff-filter=A",
+                    "--name-only", "-z", previous, to_commit, "--", "cores/zxnext/src/")
+        followed = {row["official_path"] for row in rows}
+        for name in added.split("\0"):
+            if name and name not in followed:
+                print(f"NEW       {name}: review for both board drivers, not imported")
+    else:
+        print("No --since revision supplied. New upstream files were not checked.")
 
     failures = 0
     for row in rows:

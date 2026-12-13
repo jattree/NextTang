@@ -62,6 +62,17 @@ class TcpLinkTest(unittest.TestCase):
             whole = bytes(range(256))
             self.assertEqual(link.exchange(whole), bytes(b ^ 0xFF for b in whole))
 
+    def test_no_line_check_through_a_relay(self) -> None:
+        # The repeated bytes follow the opening of a serial port. The relay
+        # reaches the board over SPI and opens none: no probes are sent.
+        board = FakeBoard()
+        self.addCleanup(board.close)
+        with UartLink(f"tcp:127.0.0.1:{board.port}", timeout=2.0) as link:
+            self.assertTrue(link.checked)
+            link.check_line()
+            self.assertEqual(link.exchange(b"\xa1\x00\x00"), b"\x5e\xff\xff")
+            self.assertEqual(link.probes_used, 0)
+
     def test_a_silent_board_times_out(self) -> None:
         board = FakeBoard(answer=False)
         self.addCleanup(board.close)

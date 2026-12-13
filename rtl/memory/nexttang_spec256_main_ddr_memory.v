@@ -73,6 +73,7 @@ module nexttang_spec256_main_ddr_memory #(
         .memory_available(memory_available), .core_request(selected_request),
         .core_read_n(selected_read_n), .core_address({5'b0,selected_address}),
         .core_write_data(selected_write_data), .core_read_data(upper_read_data),
+        .core_read_line(),
         .core_wait(upper_wait), .core_complete(upper_complete),
         .memory_clock(memory_clock), .memory_reset(memory_reset),
         .line_request(line_request), .line_ready(line_ready),

@@ -6,14 +6,16 @@
 // Convert one byte transaction into one 16-byte memory-line transaction.
 // line_write_enable is active high: one bit enables the corresponding byte.
 // A read also returns the whole line in byte_read_line, for a cache above.
-module nexttang_byte_line_adapter (
+module nexttang_byte_line_adapter #(
+    parameter integer ADDRESS_BITS = 21
+) (
     input  wire         clock,
     input  wire         reset,
 
     input  wire         byte_request,
     output wire         byte_ready,
     input  wire         byte_write,
-    input  wire [20:0]  byte_address,
+    input  wire [ADDRESS_BITS-1:0]  byte_address,
     input  wire [7:0]   byte_write_data,
     output reg          byte_response_valid,
     output reg  [7:0]   byte_read_data,
@@ -22,7 +24,7 @@ module nexttang_byte_line_adapter (
     output reg          line_request,
     input  wire         line_ready,
     output reg          line_write,
-    output reg  [16:0]  line_address,
+    output reg  [ADDRESS_BITS-5:0]  line_address,
     output reg  [127:0] line_write_data,
     output reg  [15:0]  line_write_enable,
     input  wire         line_response_valid,
@@ -57,7 +59,7 @@ module nexttang_byte_line_adapter (
                     line_request <= 1'b0;
                     if (byte_request) begin
                         line_write <= byte_write;
-                        line_address <= byte_address[20:4];
+                        line_address <= byte_address[ADDRESS_BITS-1:4];
                         read_lane <= byte_address[3:0];
                         line_write_data <= 128'b0;
                         line_write_data[byte_address[3:0] * 8 +: 8]

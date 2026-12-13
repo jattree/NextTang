@@ -12,17 +12,25 @@
 # run in parallel.
 #
 # Usage: tests/sim/zxnext/run_spec256_follow.sh [CYCLES]
+# Pass --elaborate-only to check the current tree in temporary libraries.
 set -euo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
-cycles=${1:-9000000}
-out="$repo_root/build/sim/spec256-follow"
+check_only=0
+if [[ ${1:-} == --elaborate-only ]]; then
+    check_only=1
+    out=$(mktemp -d)
+    trap 'rm -r -- "$out"' EXIT
+else
+    out="$repo_root/build/sim/spec256-follow"
+    cycles=${1:-9000000}
+fi
 flags=(--std=08 -frelaxed -fsynopsys)
 
 command -v ghdl >/dev/null || { echo "run_spec256_follow: ghdl is not installed" >&2; exit 2; }
 command -v sjasmplus >/dev/null || { echo "run_spec256_follow: sjasmplus is not installed" >&2; exit 2; }
 
-[[ -d "$out" ]] && rm -r -- "${out:?}"
+if (( ! check_only )) && [[ -d "$out" ]]; then rm -r -- "${out:?}"; fi
 mkdir -p "$out/work"
 
 python3 "$repo_root/scripts/build_diagnostic_boot.py" \
@@ -35,6 +43,10 @@ source "$repo_root/tests/sim/zxnext/trace_sources.bash"
 ghdl -i "${flags[@]}" --workdir="$out/work" "$out/bootrom.vhd" "${core_sources[@]}" \
     "${sim_sources[@]}" "$repo_root/tests/sim/zxnext/tb_zxnext_trace.vhd"
 ghdl -m "${flags[@]}" --workdir="$out/work" tb_zxnext_trace >/dev/null
+
+if (( check_only )); then
+    exit 0
+fi
 
 run() {
     local name=$1; shift

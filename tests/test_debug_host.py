@@ -21,7 +21,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "host" / "debug"))
 
-from nexttang_debug.protocol import PiDebug  # noqa: E402
+from nexttang_debug.protocol import DebugError, PiDebug  # noqa: E402
 from nexttang_debug.uart import UartLink  # noqa: E402
 
 
@@ -76,9 +76,15 @@ class SlaveModel:
         return bytes(out)
 
 
-def board(fd: int, model: SlaveModel, stop: threading.Event) -> None:
-    """The board's UART link: X, length, bytes in; 0x01, x, length, replies out."""
+def board(fd: int, model: SlaveModel, stop: threading.Event, mangle=None, seen=None) -> None:
+    """The board's UART link: X, length, bytes in; 0x01, x, length, replies out.
+
+    mangle(number, frame) gives the bytes that reach the host for the reply
+    with that number (from 1), for tests of what a USB serial adapter can make
+    of one. seen collects the commands that arrived.
+    """
     buffer = bytearray()
+    number = 0
     os.write(fd, b"status line 0123\r\n")   # left over from before the session
     while not stop.is_set():
         try:
@@ -95,7 +101,11 @@ def board(fd: int, model: SlaveModel, stop: threading.Event) -> None:
                 break
             sent = bytes(buffer[start + 2:start + 2 + length])
             del buffer[:start + 2 + length]
-            os.write(fd, bytes([0x01, ord("x"), length & 0xFF]) + model.reply(sent))
+            number += 1
+            if seen is not None:
+                seen.append(sent)
+            frame = bytes([0x01, ord("x"), length & 0xFF]) + model.reply(sent)
+            os.write(fd, mangle(number, frame) if mangle is not None else frame)
 
 
 class DebugHostTest(unittest.TestCase):
@@ -153,8 +163,137 @@ class DebugHostTest(unittest.TestCase):
             self.assertEqual((registers["HALT"], registers["IFF2"], registers["IFF1"]), (1, 0, 1))
 
 
-if __name__ == "__main__":
-    unittest.main()
+def probes(count: int) -> list[bytes]:
+    """The first `count` line-check frames' commands: runs of CMD_NOP."""
+    return [bytes([0xA0]) * length for length in UartLink.PROBES[:count]]
+
+
+READ_NEXTREG_0 = bytes([0xAB, 0, 0, 0])
+
+
+class LineCheckTest(unittest.TestCase):
+    """What the host is handed for the first replies on a newly opened port.
+
+    Measured on the Console 138K through an FT232R on 2026-12-12: bytes were
+    handed over more than once, in place: the end of a status line many times
+    over, then the first reply again and again until the second arrived. The
+    byte streams here are the shapes captured then. The link must not take a
+    command's reply from such a stream.
+    """
+
+    def start(self, mangle=None) -> PiDebug:
+        self.master, slave = pty.openpty()
+        tty.setraw(self.master)
+        self.model = SlaveModel()
+        self.seen: list[bytes] = []
+        self.stop = threading.Event()
+        threading.Thread(target=board, args=(self.master, self.model, self.stop, mangle, self.seen),
+                         daemon=True).start()
+        self.link = UartLink(os.ttyname(slave))
+        os.close(slave)
+        self.addCleanup(os.close, self.master)
+        self.addCleanup(self.link.close)
+        self.addCleanup(self.stop.set)
+        return PiDebug(self.link)
+
+    def only_first(self, shape):
+        return lambda number, frame: shape(frame) if number == 1 else frame
+
+    def test_first_reply_repeated_until_the_second_arrives(self) -> None:
+        # What 59 of 60 sessions looked like: the last 30 bytes of a status
+        # line 28 times, the first reply over and over, then the second reply
+        # behind repeats of the first, and from the third on a reply alone.
+        frames: list[bytes] = []
+
+        def bench(number: int, frame: bytes) -> bytes:
+            frames.append(frame)
+            if number == 1:
+                return b"  0cb6b680 00666690 ffff001b\r\n" * 28 + frame * 1500
+            if number == 2:
+                return frames[0] * 19 + frame
+            return frame
+
+        debug = self.start(bench)
+        self.model.sram[0x100:0x110] = bytes(range(0x40, 0x50))
+        self.assertEqual(debug.nextreg(0x00), 0x0A)
+        self.assertEqual(debug.read_memory(0x100, 16), bytes(range(0x40, 0x50)))
+        self.assertEqual(self.seen[:3], probes(3))
+        self.assertEqual(self.link.probes_used, 3)
+        self.assertEqual(len(self.seen), 5)
+
+    def test_more_stale_bytes_than_a_reply_could_be(self) -> None:
+        # 5,928 bytes of the first reply's repeats came in front of a second
+        # reply once. The second probe waits for its own reply behind them.
+        frames: list[bytes] = []
+
+        def bench(number: int, frame: bytes) -> bytes:
+            frames.append(frame)
+            return frames[0] * 1200 + frame if number == 2 else frame * 3 if number == 1 else frame
+
+        debug = self.start(bench)
+        self.assertEqual(debug.nextreg(0x00), 0x0A)
+        self.assertEqual(self.seen, probes(3) + [READ_NEXTREG_0])
+
+    def test_status_text_before_the_first_reply(self) -> None:
+        # The end of a status line the board was sending, then the reply:
+        # that reply did not arrive alone, the next does.
+        debug = self.start(self.only_first(lambda frame: b"0169a682 ffff001b\r\n" + frame))
+        self.assertEqual(debug.nextreg(0x00), 0x0A)
+        self.assertEqual(self.seen, probes(2) + [READ_NEXTREG_0])
+        self.assertEqual(self.link.probes_used, 2)
+
+    def test_reply_start_handed_over_twice(self) -> None:
+        # The shape that read NextREG 00 as 01 with the old reader, and its
+        # neighbours: the header and one to three reply bytes, then the whole
+        # reply. The first header in the stream is followed by bytes of the
+        # second.
+        for repeated in (4, 5, 6):
+            with self.subTest(repeated=repeated):
+                debug = self.start(lambda number, frame: b"5\r\n" * 25 + frame[:repeated] + frame
+                                   if number <= 2 else frame)
+                self.assertEqual(debug.nextreg(0x00), 0x0A)
+                self.assertEqual(self.seen, probes(3) + [READ_NEXTREG_0])
+
+    def test_single_bytes_handed_over_several_times(self) -> None:
+        debug = self.start(self.only_first(lambda frame: b"a\r\n" * 19 + frame[:1] * 4 + frame))
+        self.assertEqual(debug.nextreg(0x00), 0x0A)
+
+    def test_a_later_piece_of_the_reply_handed_over_twice(self) -> None:
+        # No reader could put this one right: the reply is not in the stream
+        # in one piece anywhere.
+        debug = self.start(self.only_first(lambda frame: frame[:4] + frame[2:4] + frame[4:]))
+        self.assertEqual(debug.nextreg(0x00), 0x0A)
+
+    def test_repeats_through_several_replies(self) -> None:
+        debug = self.start(lambda number, frame: frame[:2] * 3 + frame if number <= 4 else frame)
+        self.model.sram[0x12340:0x12350] = bytes(range(16))
+        self.assertEqual(debug.read_memory(0x12340, 16), bytes(range(16)))
+        self.assertEqual(self.seen[:5], probes(5))          # four spoiled, the fifth alone
+        self.assertEqual(len(self.seen), 6)
+
+    def test_gives_up_when_no_reply_ever_arrives_alone(self) -> None:
+        debug = self.start(lambda number, frame: frame[:2] + frame)
+        with self.assertRaisesRegex(DebugError, "repeated or stray bytes"):
+            debug.nextreg(0x00)
+        self.assertEqual(self.seen, probes(len(UartLink.PROBES)))    # the command was never sent
+        self.assertFalse(self.link.checked)
+
+    def test_checked_once_for_an_opened_port(self) -> None:
+        debug = self.start()
+        debug.nextreg(0x00)
+        self.assertTrue(self.link.checked)
+        before = len(self.seen)
+        for register in range(8):
+            debug.nextreg(register)
+        self.assertEqual(self.seen[before:], [bytes([0xAB, register, 0, 0]) for register in range(8)])
+
+    def test_data_that_looks_like_a_header_is_data(self) -> None:
+        # A 16-byte memory read is a 23-byte command, so its reply header is
+        # 01 78 17. Those bytes in the data are returned as data.
+        data = bytes([0x01, 0x78, 0x17]) * 5 + b"\xaa"
+        debug = self.start()
+        self.model.sram[0x12340:0x12350] = data
+        self.assertEqual(debug.read_memory(0x12340, 16), data)
 
 
 class SpiLinkTest(unittest.TestCase):
@@ -180,3 +319,7 @@ class SpiLinkTest(unittest.TestCase):
         self.assertEqual(packed[16:20], (7).to_bytes(4, "little"))
         self.assertEqual(packed[20:24], (500_000).to_bytes(4, "little"))
         self.assertEqual(packed[26], 8)   # bits_per_word
+
+
+if __name__ == "__main__":
+    unittest.main()

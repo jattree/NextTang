@@ -27,7 +27,7 @@ The stable commands are:
 | `make doctor` | Report both toolchains without failing for missing FPGA tools |
 | `make doctor-strict TOOLCHAIN=vendor` | Require one selected toolchain |
 | `make check` | Run repository checks, shell lint, HDL lint, unit tests and simulations |
-| `make hdl-lint` | Elaborate the Console Spectrum profiles with Verilator and report GHDL findings |
+| `make hdl-lint` | Check the classic and Next profiles with Verilator and report GHDL findings |
 | `make synth TOOLCHAIN=vendor TARGET=console138k PROFILE=release` | Build the Console smoke image |
 | `make clean` | Remove only this repository's `build/` directory |
 
@@ -47,11 +47,18 @@ locally supplied ROM or Gowin simulation library. Check the skip count.
 
 `make shell-lint` parses each script and runs ShellCheck when installed.
 `make hdl-lint` follows the profiles listed by
-`boards/console138k/build_spectrum48.sh --list-profiles`. It skips locally
+`boards/console138k/build_spectrum48.sh --list-profiles` and checks the Next
+wrappers for Console 138K (diagnostic, diagnostic-ddr3, shared-ddr3 and rewind-ddr3)
+and Nano 20K (first). To check a single Next wrapper, run
+`scripts/hdl_lint.sh --profile console138k/shared-ddr3` or
+`scripts/hdl_lint.sh --profile nano20k/first`. It skips locally
 without Verilator, which CI requires. It looks on `PATH` and then in the OSS
 CAD Suite, while `make doctor` reports tools on `PATH` only. GHDL analysis
-is advisory. This gate does not cover the separate Next core drivers, vendor
-IP, timing closure or board operation.
+is advisory. Missing ports on known modules fail the default check.
+Verilator treats VHDL and vendor IP as black boxes. Timing
+and board operation need separate checks. With GHDL and sjasmplus installed,
+`make check` also elaborates the current clock and Spec256 trace benches.
+Run the standalone simulations separately for behaviour checks.
 
 ## Gowin vendor flow
 

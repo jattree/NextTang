@@ -3,9 +3,9 @@
 # same board top. Unit tests compile only the modules their benches instantiate.
 # A missing port or source in one macro combination could otherwise go unnoticed
 # until a slow vendor build. Elaborate every wrapper here without private inputs.
-# The separate ZX Next drivers are outside this gate.
+# Include the ZX Next shells too, using their own build drivers.
 #
-# The driver supplies the profile names and ordered source lists directly.
+# The classic driver supplies its profile names. Each driver supplies its own top and sources.
 # Verilator elaborates Verilog/SystemVerilog with the VHDL and vendor IP
 # black-boxed. GHDL analyses each distinct VHDL file list once, for information.
 #
@@ -23,8 +23,6 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 repo_root=$(cd -- "$script_dir/.." && pwd -P)
 build_driver="$repo_root/boards/console138k/build_spectrum48.sh"
 stubs="$repo_root/rtl/lint/nexttang_gowin_primitive_stubs.v"
-include_dir="$repo_root/boards/console138k"
-
 only_profile=
 strict=0
 while (($#)); do
@@ -38,7 +36,7 @@ while (($#)); do
         -h|--help)
             printf '%s\n' 'usage: scripts/hdl_lint.sh [--profile PROFILE] [--strict]'
             printf '%s\n' '  default: fail on elaboration errors, report warning counts'
-            printf '%s\n' '  --strict: fail on warnings too'
+            printf '%s\n' '  --strict: fail on all warnings too'
             exit 0
             ;;
         *) printf 'hdl-lint: unknown argument: %s\n' "$1" >&2; exit 2 ;;
@@ -92,6 +90,7 @@ if [[ -z "$profile_list" ]]; then
     exit 1
 fi
 mapfile -t profiles <<<"$profile_list"
+profiles+=(console138k/diagnostic console138k/diagnostic-ddr3 console138k/shared-ddr3 console138k/rewind-ddr3 nano20k/first)
 if [[ -n "$only_profile" ]]; then
     profiles=("$only_profile")
 fi
@@ -104,7 +103,6 @@ fi
 verilator_flags=(
     --lint-only
     -Wno-TIMESCALEMOD
-    "+incdir+$include_dir"
 )
 
 # MODMISSING was added after the Verilator release packaged by Ubuntu 24.04,
@@ -138,23 +136,37 @@ verilator_flags+=(
 
 # What this gate enforces by default is elaboration: a profile whose Verilog
 # does not hold together is a failure, because that is the class of defect that
-# currently costs a multi-minute vendor build to discover. The width and
-# unconnected-pin warnings are counted and shown but do not fail the run --
-# there are hundreds of them in imported and original code alike, and turning
-# them all into blockers today would mean suppressing them wholesale, which
-# buys nothing. `--strict` promotes them once that backlog is worked down.
+# currently costs a multi-minute vendor build to discover. Require every
+# known port to be addressed. An unused output can be left explicitly open.
+# Strict mode additionally makes the remaining warnings fatal.
 if ((!strict)); then
-    verilator_flags+=(-Wno-fatal)
+    verilator_flags+=(-Wno-fatal -Werror-PINMISSING)
 fi
 
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-mkdir -p "$work/vhdl"
+mkdir -p "$work/vhdl" "$work/vendor"
+
+# The Console Next driver accepts an empty vendor directory for planning.
+# Remove just those generated sources. Keep the entire in-tree source list.
+profile_plan() {
+    case "$1" in
+        console138k/*)
+            "$repo_root/boards/console138k/build_zxnext.sh" --profile "${1#*/}" \
+                --vendor-source "$work/vendor" --print-plan |
+                awk -v prefix="$work/vendor/" 'index($0, prefix) != 1'
+            ;;
+        nano20k/*)
+            "$repo_root/boards/nano20k/build_zxnext.sh" --profile "${1#*/}" --print-sources
+            ;;
+        *) "$build_driver" --profile "$1" --print-sources ;;
+    esac
+}
 
 # Analyse one profile's VHDL and leave the warning text in $work/vhdl/<key>.
-# Sources arrive in the order the vendor build compiles them, which is already
-# dependency order, and each set gets its own library directory so one
-# profile's analysis cannot bleed into another's.
+# The vendor Next lists are not dependency ordered. Import them first
+# and let GHDL find the dependencies of zxnext, as the trace runners do.
+# Keep each library and any native executable in the temporary directory.
 analyse_vhdl() {
     local key=$1; shift
     local cache="$work/vhdl/$key"
@@ -162,7 +174,15 @@ analyse_vhdl() {
     local library="$work/vhdl/lib-$key"
     mkdir -p "$library"
     # Match the simulation flags. The ULA uses ieee.std_logic_unsigned.
-    if ! "$ghdl" -a --std=08 -frelaxed -fsynopsys "--workdir=$library" -Wall "$@" >"$cache" 2>&1; then
+    local flags=(--std=08 -frelaxed -fsynopsys -Wall)
+    if ! (
+        cd "$library" || exit 1
+        if [[ "$profile" == */* ]]; then
+            "$ghdl" -i "${flags[@]}" "$@" && "$ghdl" -m "${flags[@]}" zxnext
+        else
+            "$ghdl" -a "${flags[@]}" "$@"
+        fi
+    ) >"$cache" 2>&1; then
         printf 'hdl-lint: advisory VHDL analysis failed for %s\n' "$profile" >&2
         cat "$cache" >&2
     fi
@@ -174,7 +194,7 @@ vhdl_analysed=0
 for profile in "${profiles[@]}"; do
     [[ -n "$profile" ]] || continue
 
-    if ! "$build_driver" --profile "$profile" --print-sources >"$work/plan" 2>"$work/plan.err"; then
+    if ! profile_plan "$profile" >"$work/plan" 2>"$work/plan.err"; then
         printf '[fail]  %-28s could not resolve sources\n' "$profile"
         sed 's/^/          /' "$work/plan.err" >&2
         failed+=("$profile")
@@ -202,7 +222,9 @@ for profile in "${profiles[@]}"; do
     fi
 
     status=0
-    "$verilator" "${verilator_flags[@]}" --top-module "$top" \
+    include_dir="$repo_root/boards/console138k"
+    if [[ "$profile" == nano20k/* ]]; then include_dir="$repo_root/boards/nano20k"; fi
+    "$verilator" "${verilator_flags[@]}" "+incdir+$include_dir" --top-module "$top" \
         "$stubs" "${sources[@]}" >"$work/out" 2>&1 || status=$?
     cat "$work/out" >>"$work/all"
     warnings=$(grep -c '^%Warning-' "$work/out" || true)

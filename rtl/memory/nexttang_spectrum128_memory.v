@@ -107,6 +107,7 @@ module nexttang_spectrum128_memory #(
         .core_address({4'b0000, selected_bank, selected_address}),
         .core_write_data(selected_write_data),
         .core_read_data(external_data),
+        .core_read_line(),
         .core_wait(external_wait),
         .core_complete(transaction_complete),
         .memory_clock(memory_clock),

@@ -172,7 +172,19 @@ module `NEXTTANG_ZXNEXT_TOP (
     wire [7:0]  ram_a_read_data;
 
     // Port C: the official Pi debug slave's main-memory port (core 3.02.04 on).
+    // The rewind store uses three 2 MiB regions above the live machine.
+    // Keep HDMI outside that address space. Normal builds retain the 2 MiB map.
+`ifdef NEXTTANG_REWIND
+    localparam integer ADDRESS_BITS = 23;
+    localparam integer REWIND_RING = 1;
+`else
+    localparam integer ADDRESS_BITS = 21;
+    localparam integer REWIND_RING = 0;
+`endif
     wire [20:0] ram_c_address;
+    wire [1:0] ram_c_address_high;
+    wire [22:0] port_c_address = {ram_c_address_high, ram_c_address};
+    wire [22:0] port_a_address = {2'b00, ram_a_address};
     wire        ram_c_request;
     wire        ram_c_read_n;
     wire [7:0]  ram_c_write_data;
@@ -253,6 +265,8 @@ module `NEXTTANG_ZXNEXT_TOP (
     nexttang_next_machine #(
         .LAYER2_UNITS(LAYER2_UNITS),
         .CORE_OPTION(CORE_OPTION),
+        .REWIND_RING(REWIND_RING),
+        .RZX(REWIND_RING != 0 ? 3 : 0),
         .SD_MONITOR(SD_MONITOR)
     ) machine (
         .clock_28(clock_28),
@@ -276,10 +290,11 @@ module `NEXTTANG_ZXNEXT_TOP (
         // toggle is not needed.
         .layer2_address(layer2_address),
         .layer2_request_toggle(),
+        .layer2_prefetch_toggle(), .layer2_prefetch_address(),
         .layer2_data(layer2_data),
 
         .ram_c_address(ram_c_address),
-        .ram_c_address_high(),
+        .ram_c_address_high(ram_c_address_high),
         .ram_c_request(ram_c_request),
         .ram_c_read_n(ram_c_read_n),
         .ram_c_write_data(ram_c_write_data),
@@ -423,6 +438,8 @@ module `NEXTTANG_ZXNEXT_TOP (
         .dbg_hid_report(), .dbg_hid_regs(), .dbg_byte_strobe(),
         .dbg_packet_valid(), .dbg_config_snapshot(),
         .dbg_config_snapshot_valid(), .dbg_full_speed(), .dbg_speed_sample(),
+        .link_connected(), .report_seen(),
+        .dbg_trace(), .dbg_watchdog_pc(), .dbg_data0_handshake(), .dbg_idle_states(),
         .rom_addr(usb1_rom_address), .rom_dout(usb1_rom_data),
         .rom_en(usb1_rom_enable)
     );
@@ -448,6 +465,8 @@ module `NEXTTANG_ZXNEXT_TOP (
         .dbg_hid_report(), .dbg_hid_regs(), .dbg_byte_strobe(),
         .dbg_packet_valid(), .dbg_config_snapshot(),
         .dbg_config_snapshot_valid(), .dbg_full_speed(), .dbg_speed_sample(),
+        .link_connected(), .report_seen(),
+        .dbg_trace(), .dbg_watchdog_pc(), .dbg_data0_handshake(), .dbg_idle_states(),
         .rom_addr(usb2_rom_address), .rom_dout(usb2_rom_data),
         .rom_en(usb2_rom_enable)
     );
@@ -634,22 +653,22 @@ module `NEXTTANG_ZXNEXT_TOP (
     // a debugger write updates every copy of the byte as a CPU write does.
     wire        memory_request;
     wire        memory_read_n;
-    wire [20:0] memory_address;
+    wire [ADDRESS_BITS-1:0] memory_address;
     wire [7:0]  memory_write_data;
     wire [7:0]  memory_read_data;
     wire        memory_wait;
 
-    nexttang_zxnext_port_c_mux port_c_mux (
+    nexttang_zxnext_port_c_mux #(.ADDRESS_BITS(ADDRESS_BITS)) port_c_mux (
         .clock(clock_28),
         .reset(machine_reset),
         .a_request(ram_a_cycle_request),
         .a_read_n(ram_a_read_n),
-        .a_address(ram_a_address),
+        .a_address(port_a_address[ADDRESS_BITS-1:0]),
         .a_write_data(ram_a_write_data),
         .a_wait(cpu_wait),
         .c_request(ram_c_request),
         .c_read_n(ram_c_read_n),
-        .c_address(ram_c_address),
+        .c_address(port_c_address[ADDRESS_BITS-1:0]),
         .c_write_data(ram_c_write_data),
         .c_ack(ram_c_ack),
         .c_read_data(ram_c_read_data),
@@ -669,14 +688,16 @@ module `NEXTTANG_ZXNEXT_TOP (
     // kept is still the one present when the request ends, and the CPU's
     // write strobe, now through the port C mux, gets a whole clock to reach
     // the mirror's memories (as spec256-next a3012e8 does for its lanes).
+    wire live_address = memory_address < 24'h200000;
     reg        layer2_write_request = 1'b0;
     reg        layer2_write_n_read = 1'b1;
     reg [20:0] layer2_write_address = 21'd0;
     reg [7:0]  layer2_write_data = 8'd0;
     always @(posedge clock_28) begin
-        layer2_write_request <= memory_request;
+        // A checkpoint byte must never overwrite the mirrored live bank.
+        layer2_write_request <= memory_request && live_address;
         layer2_write_n_read <= memory_read_n;
-        layer2_write_address <= memory_address;
+        layer2_write_address <= memory_address[20:0];
         layer2_write_data <= memory_write_data;
     end
 
@@ -708,7 +729,7 @@ module `NEXTTANG_ZXNEXT_TOP (
     wire line_request;
     wire line_ready;
     wire line_write;
-    wire [16:0] line_address;
+    wire [ADDRESS_BITS-5:0] line_address;
     wire [127:0] line_write_data;
     wire [15:0] line_write_enable;
     wire line_response_valid;
@@ -717,6 +738,7 @@ module `NEXTTANG_ZXNEXT_TOP (
     // A 16 KiB line cache answers most CPU and DMA reads in two cycles
     // instead of the 16 to 26 a DDR3 read takes.
     nexttang_zxnext_memory_port #(
+        .ADDRESS_BITS(ADDRESS_BITS),
         .CACHE(1)
     ) main_memory (
         .machine_clock(clock_28),
@@ -790,6 +812,7 @@ module `NEXTTANG_ZXNEXT_TOP (
     // one, and the adapter lays still-draining writes over any read of their
     // line. Holding every write for the full drain cost the CPU 10 us a write.
     nexttang_gowin_ddr3_ui_adapter #(
+        .ADDRESS_BITS(ADDRESS_BITS),
         .POSTED_WRITES(1),
         .PENDING_LINES(8)
     ) memory_adapter (
@@ -1048,6 +1071,7 @@ module `NEXTTANG_ZXNEXT_TOP (
         video_memory_sync <= {video_memory_sync[0], video_memory_enable};
 
     nexttang_ddr3_frame_store #(
+        .BASE_BEAT(1 << (ADDRESS_BITS - 5)), // byte address / 32
         .PIXEL_BITS(9),
         .ALT_SOURCE_HEIGHT(240)
     ) scaler (

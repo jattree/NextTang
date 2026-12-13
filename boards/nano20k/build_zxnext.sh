@@ -4,7 +4,7 @@
 # Profiles: skeleton (lists sources only) and first (the Nano shell: clocks,
 # SDRAM ports A, B and C, hdmi_frame HDMI with sound, the amplifier, keys and
 # the debugger over the debug UART; see nexttang_nano20k_zxnext.v).
-#   build_zxnext.sh --profile first --output ABSOLUTE_EMPTY_DIR [--boot-image FILE]
+#   build_zxnext.sh --profile first --output ABSOLUTE_EMPTY_DIR [--controls usb|db9|matrix] [--sprite-lutram 0-5] [--boot-image FILE]
 # --boot-image FILE replaces the diagnostic boot ROM with an image of at most
 # 8 KiB, such as the Next's own boot loader from scripts/build_next_ipl.sh
 # (FILE.notice holds its licence notice), as the Console's driver does.
@@ -25,6 +25,8 @@ print_sources=0
 # Defaults: the complete Nano image (2026-11-12): HDMI picture with sound, SD,
 # keys and the debugger on the debug UART (which also reaches the BL616's USB
 # serial). Booted NextZXOS 10 of 10 with a clean timing report.
+controls=usb
+sprite_lutram=0
 audio=1          # --audio 0 none, 1 HDMI, 2 the on-board amplifier, 3 both (needs --status-line 0;
                  # 3 did not meet timing in any placement tried, 2026-11-12)
 status_line=0    # --status-line 1: the debug status line (about 1,000 cells; use with --audio 0)
@@ -54,6 +56,8 @@ while (($#)); do
         --map) [[ $# -ge 2 && $2 == [1-4] ]] || exit 2; map_option=$2; shift 2 ;;
         --route) [[ $# -ge 2 && $2 == [0-9] ]] || exit 2; route_option=$2; shift 2 ;;
         --boot-image) [[ $# -ge 2 ]] || exit 2; boot_image=$2; shift 2 ;;
+        --sprite-lutram) [[ $# -ge 2 && $2 == [0-5] ]] || exit 2; sprite_lutram=$2; shift 2 ;;
+        --controls) [[ $# -ge 2 && $2 =~ ^(usb|db9|matrix)$ ]] || exit 2; controls=$2; shift 2 ;;
         --audio) [[ $# -ge 2 && $2 == [0-3] ]] || exit 2; audio=$2; shift 2 ;;
         --status-line) [[ $# -ge 2 && $2 == [01] ]] || exit 2; status_line=$2; shift 2 ;;
         --pi-pins) [[ $# -ge 2 && $2 == [01] ]] || exit 2; pi_pins=$2; shift 2 ;;
@@ -71,7 +75,7 @@ while (($#)); do
         --print-sources) print_sources=1; shift ;;
         -h|--help)
             printf '%s\n' 'usage: boards/nano20k/build_zxnext.sh --profile skeleton|first [--print-sources] [--output DIR]' \
-                '       [--boot-image FILE] [--audio 0-3] [--status-line 0|1] [--pi-pins 0|1] [--companion 0|1] [--esp-uart 0-2] [--word-cache 0|2|4] [--pi-i2s 0|1] [--rzx 0-3] [--video-probe 0|1] [--rewind-ring 0|1] [--dirty-probe 0|1] [--divider-skew 0-4] [--rtc 0|1] [--place N] [--route N] [--map 1-4]'
+                '       [--controls usb|db9|matrix] [--sprite-lutram 0-5] [--boot-image FILE] [--audio 0-3] [--status-line 0|1] [--pi-pins 0|1] [--companion 0|1] [--esp-uart 0-2] [--word-cache 0|2|4] [--pi-i2s 0|1] [--rzx 0-3] [--video-probe 0|1] [--rewind-ring 0|1] [--dirty-probe 0|1] [--divider-skew 0-4] [--rtc 0|1] [--place N] [--route N] [--map 1-4]'
             exit 0 ;;
         *) printf 'nano20k zxnext build: unknown argument: %s\n' "$1" >&2; exit 2 ;;
     esac
@@ -81,6 +85,11 @@ done
     printf 'nano20k zxnext build: profile not implemented: %s (skeleton or first)\n' "$profile" >&2
     exit 2
 }
+
+if [[ $controls == matrix && ( $pi_pins == 1 || $pi_i2s == 1 ) ]]; then
+    echo 'nano20k: matrix reuses the Pi pins and header UART. Disconnect both.' >&2
+    exit 2
+fi
 
 # The machine's sources come from the Console driver's list, so the two
 # boards cannot drift apart on what the shared machine is.
@@ -105,6 +114,11 @@ source_files+=(
     "$repo_root/rtl/memory/nexttang_sdr_sdram_service.v"
     "$repo_root/rtl/input/nexttang_keyboard_matrix.v"
     "$repo_root/rtl/input/nexttang_companion_keyboard.v"
+)
+if [[ $controls != usb ]]; then
+    source_files+=("$repo_root/rtl/input/nexttang_direct_controls.v")
+fi
+source_files+=(
     "$repo_root/rtl/input/nexttang_usb_keyboard_matrix.v"
     "$repo_root/rtl/input/nexttang_usb_next_keyboard.v"
     "$repo_root/rtl/input/keymaps.vhd"
@@ -180,6 +194,27 @@ if [[ "$audio" != 0 && "$status_line" == 1 ]]; then
 fi
 # The build options are localparams in the shell; a copy carries the chosen values.
 shell_source="$repo_root/boards/nano20k/nexttang_nano20k_zxnext.v"
+# Generate the mode definitions and matching pin file together. The default
+# image retains the LED outputs and must never be used with direct switches.
+: >"$output_dir/nexttang_nano20k_zxnext.v"
+if [[ $controls != usb ]]; then
+    echo 'Experimental direct switches. Check carrier and flash fallback before connecting.' >&2
+    echo '`define NEXTTANG_DB9' >>"$output_dir/nexttang_nano20k_zxnext.v"
+    if [[ $controls == matrix ]]; then
+        echo '`define NEXTTANG_MATRIX' >>"$output_dir/nexttang_nano20k_zxnext.v"
+    fi
+    base_pins="$repo_root/boards/nano20k/nano20k_v3923.cst"
+    pins="$output_dir/nano20k_$controls.cst"
+    awk -v mode="$controls" '
+        /^IO_(LOC|PORT) "led\[/ { next }
+        mode == "matrix" && /^IO_(LOC|PORT) "(pi_|debug_uart_|sd_dat[12]")/ { next }
+        /^IO_/ { print }
+    ' "$base_pins" >"$pins"
+    cat "$repo_root/boards/nano20k/nano20k_$controls.cst" >>"$pins"
+    for i in "${!source_files[@]}"; do
+        [[ "${source_files[$i]}" == "$base_pins" ]] && source_files[i]="$pins"
+    done
+fi
 sed -e "s/^    localparam integer AUDIO = [0-3];/    localparam integer AUDIO = $audio;/" \
     -e "s/^    localparam integer STATUS_LINE = [01];/    localparam integer STATUS_LINE = $status_line;/" \
     -e "s/^    localparam integer PI_SPI_PINS = [01];/    localparam integer PI_SPI_PINS = $pi_pins;/" \
@@ -193,7 +228,7 @@ sed -e "s/^    localparam integer AUDIO = [0-3];/    localparam integer AUDIO = 
     -e "s/^    localparam integer RTC = [01];/    localparam integer RTC = $rtc;/" \
     -e "s/^    localparam integer DIRTY_PROBE = [01];/    localparam integer DIRTY_PROBE = $dirty_probe;/" \
     -e "s/^    localparam integer DIVIDER_SKEW = [0-4];/    localparam integer DIVIDER_SKEW = $divider_skew;/" \
-    "$shell_source" >"$output_dir/nexttang_nano20k_zxnext.v"
+    "$shell_source" >>"$output_dir/nexttang_nano20k_zxnext.v"
 for option in "AUDIO = $audio" "STATUS_LINE = $status_line" "PI_SPI_PINS = $pi_pins" "COMPANION = $companion" "ESP_UART = $esp_uart" "WORD_CACHE = $word_cache" \
               "PI_I2S = $pi_i2s" "RZX = $rzx" "VIDEO_PROBE = $video_probe" "REWIND_RING = $rewind_ring" "RTC = $rtc" "DIRTY_PROBE = $dirty_probe" "DIVIDER_SKEW = $divider_skew"; do
     grep -q "^    localparam integer $option;" "$output_dir/nexttang_nano20k_zxnext.v" || {
@@ -210,7 +245,20 @@ if [[ "$status_line" == 0 ]]; then
         [[ "${source_files[$i]}" == "$sdc_source" ]] && source_files[i]="$output_dir/nano20k_zxnext.sdc"
     done
 fi
-printf 'word_cache=%s esp_uart=%s audio=%s status_line=%s pi_pins=%s companion=%s pi_i2s=%s rzx=%s video_probe=%s divider_skew=%s place=%s route=%s map=%s rtc=%s rewind_ring=%s dirty_probe=%s\n' "$word_cache" "$esp_uart" "$audio" "$status_line" "$pi_pins" "$companion" "$pi_i2s" "$rzx" "$video_probe" "$divider_skew" \
+# Each of the five 128 x 8 sprite attribute memories otherwise consumes a
+# whole BSRAM on this part. Trade only the requested number for LUT RAM.
+if ((sprite_lutram)); then
+    gsc_source="$repo_root/boards/nano20k/nano20k_zxnext.gsc"
+    gsc="$output_dir/nano20k_zxnext.gsc"
+    cp "$gsc_source" "$gsc"
+    for ((i=0; i<sprite_lutram; i++)); do
+        printf 'INS "machine/core/sprite_mod/attr%d/ram" syn_ramstyle=distributed_ram;\n' "$i" >>"$gsc"
+    done
+    for i in "${!source_files[@]}"; do
+        [[ "${source_files[$i]}" == "$gsc_source" ]] && source_files[i]="$gsc"
+    done
+fi
+printf 'sprite_lutram=%s controls=%s word_cache=%s esp_uart=%s audio=%s status_line=%s pi_pins=%s companion=%s pi_i2s=%s rzx=%s video_probe=%s divider_skew=%s place=%s route=%s map=%s rtc=%s rewind_ring=%s dirty_probe=%s\n' "$sprite_lutram" "$controls" "$word_cache" "$esp_uart" "$audio" "$status_line" "$pi_pins" "$companion" "$pi_i2s" "$rzx" "$video_probe" "$divider_skew" \
     "$place_option" "$route_option" "$map_option" "$rtc" "$rewind_ring" "$dirty_probe" >"$output_dir/build-options.txt"
 sha256sum "${source_files[@]}" >"$output_dir/source-sha256.txt"
 {

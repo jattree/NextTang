@@ -21,6 +21,7 @@ gfx_file=
 rom_gfx_file=
 palette_file=
 output_dir=
+system_next_roms=0
 print_sources=0
 
 profiles=(
@@ -42,7 +43,7 @@ valid_profile() {
 
 usage() {
     local IFS='|'
-    printf 'usage: boards/console138k/build_spectrum48.sh --toolchain vendor --profile %s [--vendor-source ABSOLUTE_DIRECTORY] [--tape ABSOLUTE_TZX_OR_ZIP] [--snapshot ABSOLUTE_SNA] [--gfx ABSOLUTE_GFX] [--rom-gfx ABSOLUTE_ROM_GFX] [--palette ABSOLUTE_PALETTE] --output ABSOLUTE_DIRECTORY\n' "${profiles[*]}"
+    printf 'usage: boards/console138k/build_spectrum48.sh --toolchain vendor --profile %s [--system-next-roms] [--vendor-source ABSOLUTE_DIRECTORY] [--tape ABSOLUTE_TZX_OR_ZIP] [--snapshot ABSOLUTE_SNA] [--gfx ABSOLUTE_GFX] [--rom-gfx ABSOLUTE_ROM_GFX] [--palette ABSOLUTE_PALETTE] --output ABSOLUTE_DIRECTORY\n' "${profiles[*]}"
     printf '%s\n' '       boards/console138k/build_spectrum48.sh --profile PROFILE --print-sources'
     printf '%s\n' '       boards/console138k/build_spectrum48.sh --list-profiles'
 }
@@ -50,6 +51,7 @@ usage() {
 while (($#)); do
     case "$1" in
         --list-profiles) printf '%s\n' "${profiles[@]}"; exit 0 ;;
+        --system-next-roms) system_next_roms=1; shift ;;
         --print-sources) print_sources=1; shift ;;
         --toolchain|--profile|--vendor-source|--tape|--snapshot|--gfx|--rom-gfx|--palette|--output)
             [[ $# -ge 2 ]] || { usage >&2; exit 2; }
@@ -82,6 +84,13 @@ fi
 if ! valid_profile "$profile"; then
     printf 'console138k spectrum build: profile not implemented: %s\n' "$profile" >&2
     exit 2
+fi
+
+if ((system_next_roms)); then
+    case "$profile" in
+        48k-loader|128k-loader|spec256-loader) ;;
+        *) echo '--system-next-roms requires 48k-loader, 128k-loader or spec256-loader' >&2; exit 2 ;;
+    esac
 fi
 
 # Validation, input conversion and the reproducibility manifest must agree.
@@ -294,31 +303,22 @@ if ((!print_sources && spec256_snapshot)); then
         --manifest "$output_dir/spec256-input-sha256.txt" || exit 1
 fi
 
-if ((!print_sources)) && [[ -n "$pin_constraints_extra" ]]; then
+# Only the two diagnostic wrappers declare loopback_uart_rx. Other tops
+# either leave G21 unused or assign it to the game-pack input.
+pin_files=("$pin_constraints_base")
+if [[ -n "$pin_constraints_extra" ]]; then
+    pin_files+=("$pin_constraints_extra")
+fi
+if [[ "$profile" == keyboard-test || "$profile" == bl616-keyboard-test ]]; then
+    pin_files+=("$repo_root/boards/console138k/console138k_keyboard_loopback.cst")
+fi
+pin_constraints=$pin_constraints_base
+if ((!print_sources && ${#pin_files[@]} > 1)); then
     pin_constraints="$output_dir/$base_name.cst"
     {
-        printf '%s\n' '// Generated from the two repository constraint sources below.'
-        if [[ "$profile" == spec256-runtime-audio || \
-              "$profile" == spec256-loader || \
-              "$profile" == spec256-loader-romview || \
-              "$profile" == spec256-loader-bsrampalette || \
-              "$profile" == ula-usb-tape ]]; then
-            # G21 is the runtime game-pack input for this profile.  The base
-            # constraints use it for the diagnostic-only loopback input, which
-            # is not a port on the runtime top and cannot share the package pin.
-            awk '
-                /IO_LOC "loopback_uart_rx"/ { next }
-                /IO_PORT "loopback_uart_rx"/ { next }
-                FNR == 1 && NR != 1 { print "" }
-                { print }
-            ' "$pin_constraints_base" "$pin_constraints_extra"
-        else
-            awk 'FNR == 1 && NR != 1 { print "" } { print }' \
-                "$pin_constraints_base" "$pin_constraints_extra"
-        fi
+        printf '%s\n' '// Generated from the repository constraint sources below.'
+        awk 'FNR == 1 && NR != 1 { print "" } { print }' "${pin_files[@]}"
     } >"$pin_constraints"
-else
-    pin_constraints=$pin_constraints_base
 fi
 
 project_tcl="$output_dir/$base_name.tcl"
@@ -397,6 +397,7 @@ if [[ "$profile" == spec256-* ]]; then
                 "$repo_root/rtl/loader/nexttang_async_byte_fifo_small.v"
                 "$repo_root/rtl/loader/nexttang_poke_loader.v"
                 "$repo_root/rtl/loader/nexttang_loader_catalog.v"
+                "$repo_root/rtl/loader/nexttang_sd_rom_loader.v"
                 "$repo_root/rtl/loader/nexttang_loader_font.v"
                 "$repo_root/rtl/loader/nexttang_loader_overlay.v"
             )
@@ -513,6 +514,7 @@ elif [[ "$profile" != release ]]; then
                     "$repo_root/rtl/loader/nexttang_tap_to_tzx_stream.v"
                     "$repo_root/rtl/loader/nexttang_classic_tape_loader.v"
                     "$repo_root/rtl/loader/nexttang_loader_catalog.v"
+                    "$repo_root/rtl/loader/nexttang_sd_rom_loader.v"
                     "$repo_root/rtl/loader/nexttang_loader_font.v"
                     "$repo_root/rtl/loader/nexttang_loader_overlay.v"
                 )
@@ -606,10 +608,7 @@ fi
 # only receives the wrapper as a source file, but the included top is still a
 # build input and must be present in the reproducibility manifest.
 hash_files=("${source_files[@]}")
-hash_files+=("$pin_constraints_base" "$timing_constraints")
-if [[ -n "$pin_constraints_extra" ]]; then
-    hash_files+=("$pin_constraints_extra")
-fi
+hash_files+=("${pin_files[@]}" "$timing_constraints")
 if [[ "$profile" != release ]]; then
     hash_files+=(
         "$repo_root/boards/console138k/nexttang_console138k_spectrum48.v"
@@ -632,7 +631,32 @@ if ((spec256_snapshot)); then
     )
 fi
 
-if [[ "$profile" == 128k-usb-ddr || "$profile" == 128k-loader ]]; then
+if ((system_next_roms)); then
+    loader="$repo_root/rtl/loader/nexttang_sd_rom_loader.v"
+    generated="$output_dir/nexttang_sd_rom_loader.v"
+    sed 's/parameter SYSTEM_NEXT = 0,/parameter SYSTEM_NEXT = 1,/' "$loader" >"$generated"
+    grep -q 'parameter SYSTEM_NEXT = 1,' "$generated" || exit 1
+    replaced=0
+    for i in "${!source_files[@]}"; do
+        if [[ ${source_files[$i]} == "$loader" ]]; then
+            source_files[i]="$generated"
+            replaced=1
+        fi
+    done
+    ((replaced)) || exit 1
+    hash_files+=("$generated")
+fi
+
+# The SD loader profiles read the machine ROMs from the card at boot
+# (rtl/loader/nexttang_sd_rom_loader.v), so their bitstreams carry no ROM and
+# need no ROM build input.  Every other profile still bakes the ROM in.
+if [[ "$profile" == 48k-loader || "$profile" == 128k-loader || \
+      "$profile" == spec256-loader || \
+      "$profile" == spec256-loader-romview || \
+      "$profile" == spec256-loader-bsrampalette || \
+      "$profile" == spec256-loader-ddr3 ]]; then
+    :
+elif [[ "$profile" == 128k-usb-ddr ]]; then
     if [[ -z "${NEXTTANG_128K_ROM_0:-}" || ! -f "${NEXTTANG_128K_ROM_0}" || \
           -z "${NEXTTANG_128K_ROM_1:-}" || ! -f "${NEXTTANG_128K_ROM_1}" ]]; then
         printf '%s\n' 'console138k spectrum128 build: set NEXTTANG_128K_ROM_0 and NEXTTANG_128K_ROM_1 to 16K ROM images' >&2

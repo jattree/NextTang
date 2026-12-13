@@ -108,6 +108,7 @@ module nexttang_ring_control #(
     input  wire [7:0]  c_read_data,
     input  wire        c_ack,
 
+    output wire        tx_active,
     output wire        tx
 );
     // ------------------------------------------------ tracker and store
@@ -626,14 +627,21 @@ module nexttang_ring_control #(
             character <= character == 5'd18 ? 5'd31 : character + 5'd1;
             bits <= 4'd10;
             baud <= BAUD_LAST;
-        end else if (report_request)
+        end else if (report_request) begin
+            // A status byte may have been in flight. Hold TX high for one
+            // character before sending the report, including for bare i.
+            shift <= 10'h3ff;
+            bits <= 4'd10;
+            baud <= BAUD_LAST;
             character <= 5'd0;
+        end
         if (reset) begin
             character <= 5'd31;
             bits <= 4'd0;
             shift <= 10'h3ff;
         end
     end
+    assign tx_active = report_request || character != 5'd31 || bits != 4'd0;
     assign tx = shift[0];
 endmodule
 

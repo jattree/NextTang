@@ -5,7 +5,7 @@ delivery dates yet. A milestone is complete only when its source, repeatable
 commands, exact tool and hardware versions, results, and known limitations are
 committed to the repository.
 
-## Where things stand (2026-11-09)
+## Where things stand (2026-12-13)
 
 The milestones below were written before the board arrived, around the MiSTer
 port. The Next core now comes from the official ZX Spectrum Next FPGA source
@@ -28,12 +28,14 @@ evidence level of each:
 - **Tang Nano 20K with a Pi Zero W, hardware:** core 3.02.05 with HDMI, NextZXOS 26.11
   from the SD card, and a USB keyboard, mouse and SNES-style pad through a hub and the
   BL616; the Pi Zero is the Pi debug interface over SPI, a Next accelerator over UART 1
-  with AlpineNext, and an I2S sound source. Open: lock lights driven by the core, two pads
-  at once, and moving the 138K onto the same machine module.
-- **Console 60K, planned:** build-only until a board is in hand.
+  with AlpineNext, and an I2S sound source. The 138K `shared-ddr3` profile uses the same machine
+  module. Lock lights and two simultaneous pads still need checking.
+- **Standalone 48K, 128K and Spec256:** continue [Console loader tests](docs/sd-card-layout.md)
+  and assess each design against the Nano 20K resource limits.
+- **Console 60K, planned:** evaluate the board after the 3.03.03 work.
 
-The [MiSTer ZXNext core](https://github.com/MiSTer-devel/ZXNext_MISTer) is the
-planned implementation baseline. The
+The port started from the [MiSTer ZXNext core](https://github.com/MiSTer-devel/ZXNext_MISTer).
+The
 [official ZX Spectrum Next FPGA repository](https://gitlab.com/SpectrumNext/ZX_Spectrum_Next_FPGA)
 and [ZXSpectrumNextTests](https://github.com/MrKWatkins/ZXSpectrumNextTests)
 provide specification and compatibility references. The debugger targets the

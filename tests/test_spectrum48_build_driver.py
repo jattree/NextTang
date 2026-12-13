@@ -1,6 +1,8 @@
 """Contract tests for the Console 138K Spectrum 48K build driver."""
 
+import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -73,16 +75,8 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
             'IO_LOC "game_pack_uart_rx" G21;',
             runtime_pins.read_text(encoding="utf-8"),
         )
-        self.assertIn(
-            '/IO_LOC "loopback_uart_rx"/ { next }',
-            source,
-            "the runtime constraint merge must release G21 from diagnostics",
-        )
-        self.assertIn(
-            '/IO_PORT "loopback_uart_rx"/ { next }',
-            source,
-            "the runtime top has no diagnostic loopback port",
-        )
+        self.assertNotIn("loopback_uart_rx", runtime_pins.read_text())
+        self.assertNotIn("loopback_uart_rx", (runtime_pins.parent / "console138k_spectrum48.cst").read_text())
         timing_source = runtime_timing.read_text(encoding="utf-8")
         self.assertIn("keyboard_keys_meta*", timing_source)
         self.assertNotIn("keyboard_scancode_meta*", timing_source)
@@ -307,6 +301,35 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("--output must be an absolute path", result.stderr)
 
+    def test_only_keyboard_diagnostics_get_loopback_pin(self) -> None:
+        board = BUILD_DRIVER.parent
+        self.assertIn('IO_LOC "loopback_uart_rx" G21;',
+                      (board / "console138k_keyboard_loopback.cst").read_text())
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            rom = root / "test.rom"
+            rom.write_bytes(bytes(16384))
+            stub = root / "gw_sh"
+            stub.write_text("#!/bin/sh\nexit 1\n")
+            stub.chmod(0o755)
+            env = dict(os.environ, PATH=scratch + os.pathsep + os.environ["PATH"],
+                       NEXTTANG_48K_ROM=str(rom))
+            for profile in ("release", "bl616-keyboard-test", "keyboard-test",
+                            "spec256-loader", "spec256-runtime-audio"):
+                with self.subTest(profile=profile):
+                    out = root / profile
+                    out.mkdir()
+                    subprocess.run([BUILD_DRIVER, "--toolchain", "vendor", "--profile", profile,
+                                    "--output", out], env=env, capture_output=True)
+                    tcl, = out.glob("*.tcl")
+                    cst, = [Path(line.split("{")[1].split("}")[0])
+                            for line in tcl.read_text().splitlines() if line.endswith(".cst}")]
+                    text = cst.read_text()
+                    self.assertEqual(text.count('IO_LOC "loopback_uart_rx" G21;'),
+                                     int(profile in ("bl616-keyboard-test", "keyboard-test")))
+                    self.assertEqual(text.count(" G21;"), int(profile in
+                                     ("bl616-keyboard-test", "keyboard-test", "spec256-runtime-audio")))
+
     def test_ula_manifest_hashes_textually_included_top(self) -> None:
         source = BUILD_DRIVER.read_text(encoding="utf-8")
         self.assertIn('hash_files=("${source_files[@]}")', source)
@@ -454,6 +477,18 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
         self.assertIn("usb_hid_host_dual_rom.v", source)
         self.assertIn("NEXTTANG_SPECTRUM48_USE_TAPE", wrapper)
         self.assertIn("NEXTTANG_SPECTRUM48_USB_KEYBOARD", wrapper)
+
+    def test_all_classic_constraints_match_the_video_pll(self) -> None:
+        # All profiles share the 1125 MHz VCO and its /3 and /15 outputs.
+        names = set(re.findall(r'timing_constraints="[^"]*/(\w+\.sdc)"', BUILD_DRIVER.read_text()))
+        self.assertTrue(names)
+        for name in sorted(names):
+            with self.subTest(constraints=name):
+                sdc = (BUILD_DRIVER.parent / name).read_text()
+                for clock, mhz in (("serial_clock", 375), ("pixel_clock", 75)):
+                    periods = re.findall(rf"^create_clock -name {clock} -period ([\d.]+)", sdc, re.M)
+                    self.assertEqual(len(periods), 1, clock)
+                    self.assertAlmostEqual(float(periods[0]), 1000 / mhz, places=4)
 
     def test_driver_pins_exact_console_device_and_checks_timing(self) -> None:
         source = BUILD_DRIVER.read_text(encoding="utf-8")

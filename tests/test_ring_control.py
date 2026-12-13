@@ -13,13 +13,34 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [REPO_ROOT / "rtl/debug" / name for name in
            ("nexttang_dirty_blocks.v", "nexttang_rewind_store.v", "nexttang_ring_control.v")]
 
+# Exercise the actual final UART selection with a status transmitter that
+# disagrees with the report. The full machine also needs vendor/VHDL IP.
+MACHINE = REPO_ROOT / "rtl/platform/nexttang_next_machine.v"
+UART = MACHINE.read_text().split("assign debug_uart_tx =", 1)[1].split(";", 1)[0]
+
 BENCH = """
 `timescale 1ns/1ps
 module testbench;
     localparam BIT = 10;
     reg clock = 0; always #5 clock = ~clock;
     reg reset = 1, command_valid = 0; reg [7:0] command_byte = 0;
-    wire busy, spi_take, spi_select, spi_byte_valid, c_take, c_request, c_read_n, tx;
+    wire busy, spi_take, spi_select, spi_byte_valid, c_take, c_request, c_read_n, ring_tx, ring_tx_active;
+    wire debug_uart_tx;
+    wire rzx_play_busy=0, rzx_play_tx=1, pi_link_tx=1;
+    reg pi_session=1;  // the debugger still reserves the idle line after setup
+    wire capture_sending=0, capture_transmit=1, trace_frozen=0, trace_transmit=1;
+    wire log_sending=0, log_transmit=1, status_transmit=0;
+    reg rzx_busy=0, rzx_tx=1;
+    assign debug_uart_tx = """ + UART + """;
+    // Ignore status outside reports. A wired-AND would destroy the UART bytes.
+    // Sample after the mux settles. A delta cycle on the ownership edge
+    // must not look like a UART start bit to the simulated receiver.
+    reg tx = 1;
+    always @(negedge clock) tx <= ring_tx_active ? debug_uart_tx : 1'b1;
+    always @(posedge clock) begin
+        if (!ring_tx && !ring_tx_active) $fatal(1, "lost report ownership");
+        if (rzx_busy && debug_uart_tx !== rzx_tx) $fatal(1, "ring leaked into RZX");
+    end
     wire [7:0] spi_byte, c_write_data; wire [22:0] c_address;
     reg cpu_stopped = 0;
     reg [15:0] frames = 0, frame_fetches = 0, frame_reads = 0;
@@ -40,7 +61,7 @@ module testbench;
         .spi_byte(spi_byte), .spi_byte_ready(spi_byte_ready), .spi_done(spi_done), .spi_reply(spi_reply),
         .spi_idle(spi_idle),
         .c_take(c_take), .c_request(c_request), .c_read_n(c_read_n), .c_address(c_address),
-        .c_write_data(c_write_data), .c_read_data(c_read_data), .c_ack(c_ack), .tx(tx));
+        .c_write_data(c_write_data), .c_read_data(c_read_data), .c_ack(c_ack), .tx_active(ring_tx_active), .tx(ring_tx));
 
     // Main memory, the whole die. Port C answers two clocks after a request
     // and wants the request low before the next.
@@ -177,6 +198,7 @@ module testbench;
         // The host has the CPU stopped at the snapshot: prime.
         run(40); cpu_stopped = 1; remember(0);
         send("p"); finish_command; $display("");
+        pi_session = 0;
         cpu_stopped = 0;
         // Three checkpoints with the CPU running; each stops and restarts it.
         run(60); send("g"); @(posedge clock); wait (cpu_stopped); remember(1); finish_command;
@@ -197,6 +219,17 @@ module testbench;
         // r80: more than back_steps holds; saturates and goes back past everything
         send("r"); send("8"); send("0"); finish_command; $display(""); compare(0);
         send("i"); finish_command; $display("");
+        // Re-priming after fallback generates a report while the recorder
+        // owns the wire. Use a report request to exercise that collision.
+        rzx_busy = 1;
+        send("i"); wait (ring_tx_active);
+        repeat (BIT*10) begin
+            @(posedge clock);
+            if (!ring_tx) $display("FAIL no guard character");
+        end
+        finish_command;
+        if (ring_tx_active) $display("FAIL report never released the line");
+        rzx_busy = 0;
         if (good_seen == 0 || stale_seen == 0) $display("FAIL mirror good %0d, stale %0d: one way was never used", good_seen, stale_seen);
         $display("END");
         $finish;
@@ -217,6 +250,7 @@ class RingControlTest(unittest.TestCase):
             if compiled.returncode:
                 raise AssertionError(compiled.stderr)
             done = subprocess.run(["vvp", "tb.vvp"], cwd=root, capture_output=True, text=True, timeout=3000)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         lines = [line for line in done.stdout.splitlines() if line.strip() and "$finish" not in line]
         self.assertEqual([line for line in lines if "FAIL" in line], [], done.stdout[-3000:])
         self.assertEqual(lines[-1], "END", done.stdout[-2000:])
