@@ -54,7 +54,9 @@ process; each CLI call adds about 1.5 s of Python start-up on a Zero W.
 
 Wiring (Pi physical pin -> Nano 20K FPGA pin): 19 MOSI -> 27, 21 MISO -> 26,
 23 SCLK -> 28, 24 CE0 -> 25, and a ground (the Nano's left header from the
-USB-C end runs 27, 28, 25, 26, 29, 30). Build with `--pi-pins 1`.
+USB-C end runs 27, 28, 25, 26, 29, 30). Build with `--pi-pins 1`. All ten
+wires, with the serial port and the sound, are drawn in
+[the install guide](nano20k-install.md#adding-a-pi-zero-w).
 
 ## DeZog in VS Code
 
