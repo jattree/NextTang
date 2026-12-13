@@ -32,7 +32,10 @@ module testbench;
     reg rzx_busy=0, rzx_tx=1;
     assign debug_uart_tx = """ + UART + """;
     // Ignore status outside reports. A wired-AND would destroy the UART bytes.
-    wire tx = ring_tx_active ? debug_uart_tx : 1'b1;
+    // Sample after the mux settles. A delta cycle on the ownership edge
+    // must not look like a UART start bit to the simulated receiver.
+    reg tx = 1;
+    always @(negedge clock) tx <= ring_tx_active ? debug_uart_tx : 1'b1;
     always @(posedge clock) begin
         if (!ring_tx && !ring_tx_active) $fatal(1, "lost report ownership");
         if (rzx_busy && debug_uart_tx !== rzx_tx) $fatal(1, "ring leaked into RZX");
@@ -218,8 +221,10 @@ module testbench;
         // owns the wire. Use a report request to exercise that collision.
         rzx_busy = 1;
         send("i"); wait (ring_tx_active);
-        repeat (BIT*10) @(posedge clock);
-        if (!ring_tx) $display("FAIL no guard character");
+        repeat (BIT*10) begin
+            @(posedge clock);
+            if (!ring_tx) $display("FAIL no guard character");
+        end
         finish_command;
         if (ring_tx_active) $display("FAIL report never released the line");
         rzx_busy = 0;
