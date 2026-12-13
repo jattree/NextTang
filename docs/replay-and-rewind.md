@@ -6,11 +6,22 @@ and **rewind** for 48K programs, by replay from the PC and from **checkpoints ke
 (owner request 2026-11-14; results under Progress). The input recorder
 (`rtl/debug/nexttang_rzx_logger.v`) and player (`rtl/debug/nexttang_rzx_player.vhd`)
 are in the Nano 20K build as an option, fed over the debug UART by host tools. Not
-done: Next-mode recordings, recordings on the SD card, and the 138K. The official Next has
+done: Next-mode recordings, recordings on the SD card and full 138K replay. The official Next has
 no input recording, no RZX support and no rewind; NextZXOS 26.11 loads SNA/Z80/SNX/NEX
 snapshots and the NMI menu can save state by hand. This is a NextTang addition, inside
 the Next core, for the 138K and, where it fits, the Nano 20K. cpcnext plans the same
 idea for the CPC (WinAPE SNR); the shared model below keeps the two aligned.
+
+## Console 138K checkpoint experiment
+
+The separate `rewind-ddr3` build at `498ffec` extends the memory path to
+8 MiB. The shadow, undo data and notes start at 2, 4 and 6 MiB. HDMI storage
+starts at 8 MiB. On the revision C Console, a fixed program wrote six
+512-byte regions in each of two static MMU configurations, one mapping
+page 0x83 into the last slot. The debugger verified the restored bytes and
+accumulator after a single rewind and two successive checkpoint steps.
+Changing mappings mid-session, recording a Next game and deterministic
+replay still need testing. Use `shared-ddr3` for ordinary development.
 
 ## Shared model (NextTang and cpcnext)
 
