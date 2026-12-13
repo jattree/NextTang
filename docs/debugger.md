@@ -144,3 +144,42 @@ offered and every step is a hardware single step; everything else is the same
   reported `Unable to read latency timer: -32` for this adapter, and it hands
   bytes over as they arrive, not every 16 ms; both point at the adapter not
   being FTDI's own chip. Another adapter has not been tried.
+
+## DZRP interoperability
+
+The table records the out-of-band debugger checks for
+[issue 3](https://github.com/jattree/NextTang/issues/3).
+JNext 1.3.5 ran headless on 2026-12-13 with its built-in TCP debugger, once
+with `--machine 48k` and once with the default Next machine. Both used a
+read-only SD image. The Console result is from 2026-11-02, debugger-8 over
+UART at 115200 with the host bridge. No guest stub was running in these tests.
+
+| Check | JNext 48K | JNext Next | Console 138K |
+| --- | --- | --- | --- |
+| C1 INIT | Pass | Pass | Pass |
+| C2 malformed length | Pass | Pass | Pass |
+| C3 preamble | Pass | Pass | Pass |
+| C4 LOOPBACK | Pass | Pass | Pass |
+| C5 LOOPBACK size boundaries | Pass | Pass | Pass |
+| C6 sequence numbers | Pass | Pass | Pass |
+| C7 GET_REGISTERS | Pass | Pass | Pass |
+| C8 WRITE_MEM and READ_MEM | Pass | Pass | Pass |
+| C9 INIT payload length | Pass | Pass | Pass |
+| C10 CONTINUE to breakpoint | Pass | Pass | Pass |
+| C11 register state across resume | Pass | Pass | Pass |
+| C12 PAUSE while stopped | Pass | Pass | Pass |
+| C13 GET_SPRITES | Pass | Pass | Fail, 0 of 20 bytes |
+| C14 GET_SPRITE_PATTERNS | Pass | Pass | Fail, 0 of 1024 bytes |
+| C15 CLOSE then INIT | Pass | Pass | Pass |
+| C16 WRITE_BANK round trip | Pass | Pass | Pass |
+| C17 16 KiB WRITE_MEM | Pass | Pass | Pass |
+| C24 ADD_BREAKPOINT | Pass | Pass | Pass |
+| C25 REMOVE_BREAKPOINT | Pass | Pass | Pass |
+
+Use the [JNext 1.3.5 client](https://github.com/jorgegv/jnext/blob/v1.3.5/test/dzrp/conformance.py)
+and [command selection](https://github.com/jorgegv/jnext/blob/v1.3.5/test/00regression/scripts/dzrp-conformance-func.sh)
+on a disposable session. The client writes memory and resumes execution.
+The Console run kept C13 and C14 but omitted the two sprite commands from
+`--require`. The interface has no sprite readback. The JNext checks verified
+response sizes and framing, including all-zero sprite data. Guest-side
+`dezogif_ng` and real Next hardware still need their own results.
