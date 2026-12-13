@@ -10,6 +10,7 @@
   <a href="https://t.me/NextTang"><img alt="Telegram: NextTang" src="https://img.shields.io/badge/Telegram-NextTang-26A5E4?style=flat-square&amp;logo=telegram&amp;logoColor=white"></a>
   <a href="https://www.youtube.com/@JonOverDoesIt"><img alt="YouTube: JonOverDoesIt" src="https://img.shields.io/badge/YouTube-JonOverDoesIt-FF0000?style=flat-square&amp;logo=youtube&amp;logoColor=white"></a>
   <a href="https://github.com/jattree/NextTang/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/jattree/NextTang?style=flat-square"></a>
+  <a href="https://ko-fi.com/jonoverdoesit"><img src="https://img.shields.io/badge/Support%20JonOverDoesIt-Ko--fi-FF5E5B?logo=kofi&logoColor=white" alt="Support JonOverDoesIt on Ko-fi"></a>
 </p>
 
 <p align="center">
