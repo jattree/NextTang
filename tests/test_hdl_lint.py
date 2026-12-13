@@ -1,22 +1,12 @@
-"""The HDL lint gate has to cover every board profile and skip cleanly.
+"""Keep the classic Console 138K lint gate from silently missing a wrapper.
 
-`make test` compiles only what a testbench instantiates, so the board tops --
-one file behind eighteen `ifdef` macros, selected per profile by a wrapper that
-defines them and includes it -- were elaborated by nothing until a vendor build
-spent minutes on them. The gate closes that. What is verified here is the
-plumbing that makes it trustworthy rather than decorative:
+Module tests alone miss board-level macro combinations. Check the advertised
+profiles independently against the list used by lint, and require the build
+driver to resolve each source list without ROMs, media or vendor IP. This
+keeps the lint inputs aligned with the real build as profiles change.
 
-  - every profile the build driver advertises resolves a source list, so the
-    gate cannot silently cover fewer profiles than exist;
-  - that list is the build's own list, not a second copy that drifts;
-  - --print-sources stays side-effect free, so the gate needs no ROM images,
-    snapshots, tapes or vendor tree;
-  - the gate degrades to a SKIP when Verilator is absent, the way shell-lint
-    already treats ShellCheck, so CI without it does not fail spuriously.
-
-Verilator itself is not invoked here. It is not a required tool, and a unit
-suite that shells out to a multi-second elaboration of twenty profiles would be
-paying for coverage `make hdl-lint` already provides.
+Leave actual elaboration to make hdl-lint. Verilator is optional locally
+and required in CI.
 """
 
 from __future__ import annotations
@@ -37,7 +27,7 @@ MAKEFILE = REPO_ROOT / "Makefile"
 
 
 def advertised_profiles() -> list[str]:
-    """The profile list exactly as scripts/hdl_lint.sh derives it."""
+    """Read the human-facing list independently of the lint command."""
     usage = subprocess.run(
         ["bash", str(BUILD_DRIVER), "--help"],
         capture_output=True, text=True, check=True,
@@ -55,9 +45,14 @@ def print_sources(profile: str) -> subprocess.CompletedProcess[str]:
 
 
 class PrintSourcesTest(unittest.TestCase):
+    def test_profile_list_matches_help(self) -> None:
+        listed = subprocess.check_output([BUILD_DRIVER, "--list-profiles"], text=True).splitlines()
+        self.assertEqual(listed, advertised_profiles())
+        self.assertEqual(len(listed), len(set(listed)))
+
     def test_every_advertised_profile_resolves(self) -> None:
         profiles = advertised_profiles()
-        self.assertGreaterEqual(len(profiles), 20, profiles)
+        self.assertGreaterEqual(len(profiles), 22, profiles)
         for profile in profiles:
             with self.subTest(profile=profile):
                 done = print_sources(profile)
@@ -217,6 +212,21 @@ class LintScriptTest(unittest.TestCase):
         self.assertTrue(verilator_flags)
         self.assertNotIn("-Wall", verilator_flags)
 
+    def test_vhdl_errors_are_visible_and_advisory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            for name, command in (("verilator", "exit 0"), ("ghdl", "echo 'analysis error' >&2; exit 1")):
+                tool = Path(directory) / name
+                tool.write_text("#!/bin/sh\n" + command + "\n")
+                tool.chmod(0o755)
+            result = subprocess.run(
+                [LINT_SCRIPT, "--profile", "release", "--strict"],
+                env=dict(os.environ, PATH=directory + os.pathsep + os.environ["PATH"]),
+                capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("advisory VHDL analysis failed for release", result.stderr)
+            self.assertIn("analysis error", result.stderr)
+
     def test_vhdl_pass_never_changes_the_verdict(self) -> None:
         """The VHDL findings are overwhelmingly in imported cores. Reporting
         them is useful; failing a profile on them would say nothing about
@@ -230,8 +240,7 @@ class LintScriptTest(unittest.TestCase):
         self.assertNotIn("failed+=", vhdl_section)
 
     def test_vhdl_analysis_is_memoised(self) -> None:
-        """Twenty profiles share three distinct VHDL file sets. Analysing per
-        profile would run GHDL twenty times for the same answer."""
+        """Profiles with identical ordered inputs can share one GHDL run."""
         self.assertIn("analyse_vhdl", LINT_SCRIPT.read_text())
         seen = set()
         for profile in advertised_profiles():

@@ -3,11 +3,10 @@
 //
 // Tang Nano 20K, board revision v3923: pins for the NextTang Next shell.
 //
-// Status: PLANNED. No NextTang image has been built or run on a Nano 20K.
-// The pin numbers are board facts as used by RetroSilicon NextNano's v3923
-// build (nextNano.cst at ba1d834, read, not copied); they have not yet been
-// checked against Sipeed's v3923 schematic or Jon's board, and the Pi0 and
-// debug UART pins are a proposal (port plan 2026-11-06, section 2.5).
+// Board pin reference: RetroSilicon NextNano v3923, nextNano.cst at ba1d834
+// (read, not copied). The Pi and debug UART assignments originated in the
+// 2026-11-06 port plan, section 2.5. See docs/nano20k-install.md for the
+// tested configuration. This is not a schematic audit of every pin.
 // The embedded SDR SDRAM needs no IO_LOC: GW2AR-18 binds the O_sdram_* and
 // IO_sdram_* top-level ports to the in-package die by name.
 
@@ -79,7 +78,7 @@ IO_PORT "led[4]" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
 IO_LOC "led[5]" 20;
 IO_PORT "led[5]" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
 
-// PROPOSAL, unverified: Pi0 on the official Pi debug slave's SPI (GPIO 8 CE0,
+// Pi Zero on the official Pi debug slave's SPI (GPIO 8 CE0,
 // 9 MISO, 10 MOSI, 11 SCLK) and the debug UART, on header pins the USB build
 // leaves free. They are NextNano's LCD / matrix-keyboard pins, so a Pi0 and a
 // matrix keyboard exclude each other. Header pins 41 and 49 stay free; 48,

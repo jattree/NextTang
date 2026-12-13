@@ -1,22 +1,13 @@
 #!/usr/bin/env bash
-# Elaborate every Console 138K board profile and lint the Verilog it selects.
+# Each classic Console 138K Spectrum wrapper defines macros and includes the
+# same board top. Unit tests compile only the modules their benches instantiate.
+# A missing port or source in one macro combination could otherwise go unnoticed
+# until a slow vendor build. Elaborate every wrapper here without private inputs.
+# The separate ZX Next drivers are outside this gate.
 #
-# `make test` compiles only what a testbench instantiates. The board tops are
-# one 2,600-line file behind eighteen `ifdef` macros, selected by a per-profile
-# wrapper that defines them and includes it, so most of those combinations are
-# elaborated by nothing until a vendor build spends minutes on them. This gate
-# elaborates all of them in seconds.
-#
-# The profile list and each profile's source list come from
-# `build_spectrum48.sh --print-sources`, so they cannot drift from what the
-# vendor build actually compiles.
-#
-# Two passes run per profile:
-#   - Verilog/SystemVerilog, elaborated by Verilator. The imported VHDL and the
-#     Gowin DDR3 macro become black boxes.
-#   - VHDL, analysed by GHDL. Only three distinct VHDL file sets exist across
-#     the twenty profiles, so the result is memoised by file list and GHDL runs
-#     three times rather than twenty.
+# The driver supplies the profile names and ordered source lists directly.
+# Verilator elaborates Verilog/SystemVerilog with the VHDL and vendor IP
+# black-boxed. GHDL analyses each distinct VHDL file list once, for information.
 #
 # Scope and its limits:
 #   - The three Gowin hard primitives the project instantiates directly are
@@ -95,17 +86,12 @@ if [[ ! -r "$stubs" ]]; then
     exit 1
 fi
 
-# One source of truth for the profile list: the driver's own usage line.
-mapfile -t profiles < <(
-    "$build_driver" --help \
-        | sed -n 's/.*--profile \([a-z0-9|-]*\).*/\1/p' \
-        | head -1 \
-        | tr '|' '\n'
-)
-if ((${#profiles[@]} == 0)); then
-    printf 'hdl-lint: could not read the profile list from %s\n' "$build_driver" >&2
+profile_list=$("$build_driver" --list-profiles)
+if [[ -z "$profile_list" ]]; then
+    printf 'hdl-lint: no profiles listed by %s\n' "$build_driver" >&2
     exit 1
 fi
+mapfile -t profiles <<<"$profile_list"
 if [[ -n "$only_profile" ]]; then
     profiles=("$only_profile")
 fi
@@ -168,17 +154,18 @@ mkdir -p "$work/vhdl"
 # Analyse one profile's VHDL and leave the warning text in $work/vhdl/<key>.
 # Sources arrive in the order the vendor build compiles them, which is already
 # dependency order, and each set gets its own library directory so one
-# profile's analysis cannot bleed into another's. Memoised on the file list:
-# the twenty profiles use only three distinct sets.
+# profile's analysis cannot bleed into another's.
 analyse_vhdl() {
     local key=$1; shift
     local cache="$work/vhdl/$key"
     [[ -f "$cache" ]] && return 0
     local library="$work/vhdl/lib-$key"
     mkdir -p "$library"
-    # -frelaxed matches what the unit suite already uses for these sources.
-    "$ghdl" -a --std=08 -frelaxed "--workdir=$library" -Wall "$@" \
-        >"$cache" 2>&1 || true
+    # Match the simulation flags. The ULA uses ieee.std_logic_unsigned.
+    if ! "$ghdl" -a --std=08 -frelaxed -fsynopsys "--workdir=$library" -Wall "$@" >"$cache" 2>&1; then
+        printf 'hdl-lint: advisory VHDL analysis failed for %s\n' "$profile" >&2
+        cat "$cache" >&2
+    fi
 }
 
 failed=()
@@ -265,9 +252,9 @@ if [[ -z "$ghdl" ]]; then
 elif [[ -s "$work/all-vhdl" ]]; then
     printf '\nhdl-lint: VHDL findings, %d distinct file set(s), counted once each:\n' \
         "$vhdl_analysed"
-    grep -oE '\[-W[a-z-]+\]' "$work/all-vhdl" | sort | uniq -c | sort -rn | sed 's/^/  /'
+    sed -nE 's/.*(\[-W[a-z-]+\]).*/\1/p' "$work/all-vhdl" | sort | uniq -c | sort -rn | sed 's/^/  /'
     printf '  by file:\n'
-    grep -oE '^[^:]+\.vhd' "$work/all-vhdl" \
+    sed -nE 's/^([^:]+\.vhd).*/\1/p' "$work/all-vhdl" \
         | sed "s|^$repo_root/||" | sort | uniq -c | sort -rn | sed 's/^/    /'
     printf '%s\n' '  reported only; the VHDL pass never changes the verdict'
 fi

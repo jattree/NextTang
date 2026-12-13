@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_repo.py"
@@ -40,6 +41,7 @@ class CheckRepoTests(unittest.TestCase):
     def test_oauth_credentials_are_rejected(self) -> None:
         rejected = [
             "client_secret_123-abc.apps.googleusercontent.com.json",
+            "client_secrets.json",
             "host/youtube/token.json",
             "credentials.json",
             "nexttang.oauth.json",
@@ -62,6 +64,29 @@ class CheckRepoTests(unittest.TestCase):
 
             source.write_text("[missing](missing.md)\n", encoding="utf-8")
             self.assertEqual(len(check_repo.markdown_errors(source, source.read_text(), root)), 1)
+
+            (docs / "board notes.md").touch()
+            self.assertEqual(check_repo.markdown_errors(
+                source, "[notes](<board notes.md>) [here]( )", root), [])
+
+    def test_imports_are_read_once_per_scan_and_refreshed_between_scans(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "docs").mkdir()
+            manifest = root / "docs" / "upstream-official-files.tsv"
+            manifest.write_text("path\tofficial_path\tofficial_blob\tmister_blob\tsource\n"
+                                "vendor.vhd\tcore.vhd\tabc\tdef\tofficial\n")
+            vendor = root / "vendor.vhd"
+            vendor.write_text("no final newline")
+            with patch.object(check_repo, "repository_files", return_value=[manifest, vendor]), \
+                 patch.object(check_repo, "gitignore_errors", return_value=[]), \
+                 patch.object(check_repo, "imported_upstream_paths",
+                              wraps=check_repo.imported_upstream_paths) as imports:
+                self.assertEqual(check_repo.check_repository(root), ([], 2))
+                imports.assert_called_once_with(root)
+                manifest.write_text("")
+                self.assertEqual(check_repo.check_repository(root),
+                                 (["vendor.vhd: missing final newline"], 2))
 
     def test_active_svg_content_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

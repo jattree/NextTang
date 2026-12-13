@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 NextTang contributors
 --
 -- Runs the ZX Next core against a boot ROM and records every output, sampled
--- just before each rising edge of the 28 MHz clock, whenever it changes.
+-- just before each rising edge of the 28 MHz clock, whenever it changes and at the final cycle.
 --
 -- The trace is the evidence for the single-clock CPU conversion: the
 -- unmodified core with a real CPU clock and the converted core with clock
@@ -1173,7 +1173,8 @@ begin
                 cpu_speed & cpu_contend & cpu_lsb &
                 bus_addr & bus_do & bus_mreq_n & bus_iorq_n & bus_rd_n & bus_wr_n &
                 bus_m1_n & bus_rfsh_n & bus_halt_n & uart_tx;
-            if first or now_seen /= last_seen then
+            -- Preserve the trace length even when the last cycles are identical.
+            if first or now_seen /= last_seen or cycle + 1 = CYCLES then
                 write(entry, cycle);
                 write(entry, string'(" "));
                 write(entry, to_hstring(now_seen));

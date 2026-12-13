@@ -20,6 +20,11 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
             text=True,
         )
 
+    def profile_sources(self, profile: str) -> str:
+        result = self.run_driver("--profile", profile, "--print-sources")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
     def test_help_lists_all_profiles(self) -> None:
         result = self.run_driver("--help")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -132,7 +137,7 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
             / "nexttang_console138k_spectrum48_ula_tape_s1.v"
         )
 
-        self.assertIn('"$profile" != ula-tape-start-s1', source)
+        self.assertIn(wrapper.name, self.profile_sources("ula-tape-start-s1"))
         self.assertIn("nexttang_post_tape_key_sequencer.v", source)
         self.assertIn(wrapper.name, source)
         self.assertIn(
@@ -182,7 +187,7 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
             / "nexttang_console138k_spectrum48_spec256_snapshot.v"
         )
 
-        self.assertIn('"$profile" != spec256-snapshot', source)
+        self.assertIn(wrapper.name, self.profile_sources("spec256-snapshot"))
         self.assertIn("--gfx ABSOLUTE_GFX", source)
         self.assertIn("--palette ABSOLUTE_PALETTE", source)
         self.assertIn("tools/spec256/hardware.py", source)
@@ -260,7 +265,7 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
             / "nexttang_console138k_spectrum48_bl616_keyboard_test.v"
         )
 
-        self.assertIn('"$profile" != bl616-keyboard-test', source)
+        self.assertIn(wrapper.name, self.profile_sources("bl616-keyboard-test"))
         self.assertIn(wrapper.name, source)
         wrapper_source = wrapper.read_text(encoding="utf-8")
         self.assertIn("NEXTTANG_SPECTRUM48_KEYBOARD_DIAGNOSTIC", wrapper_source)
@@ -268,7 +273,7 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
 
     def test_keyboard_test_profile_has_a_dedicated_instrumented_top(self) -> None:
         source = BUILD_DRIVER.read_text(encoding="utf-8")
-        self.assertIn('"$profile" != keyboard-test', source)
+        self.assertIn("nexttang_console138k_spectrum48_keyboard_test.v", self.profile_sources("keyboard-test"))
         self.assertIn(
             "nexttang_console138k_spectrum48_keyboard_test.v",
             source,
@@ -346,7 +351,7 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
             "nexttang_console138k_spectrum128_usb_ddr3.v"
         ).read_text(encoding="utf-8")
 
-        self.assertIn('"$profile" != 128k-usb-ddr', source)
+        self.assertIn("nexttang_spectrum128_memory.v", self.profile_sources("128k-usb-ddr"))
         self.assertIn("nexttang_spectrum_paging.v", source)
         self.assertIn("nexttang_spectrum128_memory.v", source)
         self.assertIn("usb_hid_host_dual_rom.v", source)
@@ -368,7 +373,7 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
             REPO_ROOT / "boards" / "console138k" /
             "nexttang_console138k_spectrum48_usb_ddr3_audio.v"
         ).read_text(encoding="utf-8")
-        self.assertIn('"$profile" != 48k-usb-ddr-audio', source)
+        self.assertIn("nexttang_classic_audio_pcm.v", self.profile_sources("48k-usb-ddr-audio"))
         self.assertIn("nexttang_spectrum48_split_memory.v", source)
         self.assertIn("nexttang_usb_gamepad_kempston.v", source)
         self.assertIn("nexttang_classic_audio_pcm.v", source)

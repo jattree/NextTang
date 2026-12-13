@@ -6,7 +6,11 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+import sys
 import termios
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.spec256.gamepack import SPECTRUM_KEY_INDICES
 from tools.spec256.load_gamepack import UART_BAUD, configure_serial

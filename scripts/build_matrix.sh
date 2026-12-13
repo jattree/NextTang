@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build every board and profile of the ZX Spectrum Next core and check each
-# closes timing, before any hardware hand-off.
+# Check the ZX Spectrum Next profiles listed by --list before hardware hand-off.
+# The Nano "first" image has its own build procedure in docs/nano20k-build.md.
 #
 # Vendor tools are needed, so this is not part of `make check`. Each row runs
 # its board's own build driver into OUTPUT/<board>-<profile>; the drivers
-# already refuse stale outputs, vendor errors and timing violations. Rows a
-# board cannot build yet are reported as PLANNED, never as passing:
+# already refuse stale outputs, vendor errors and timing violations.
+# PLANNED means this row produces no image, even when elaboration succeeds:
 #
 #   console138k diagnostic        built
 #   console138k diagnostic-ddr3   built, needs --vendor-source

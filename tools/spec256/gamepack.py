@@ -8,8 +8,12 @@ from dataclasses import dataclass
 import hashlib
 from pathlib import Path
 import struct
+import sys
 from typing import Sequence
 import zlib
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.spec256.gfx import GFX_SIZE, read_exact_file
 from tools.spec256.hardware import (

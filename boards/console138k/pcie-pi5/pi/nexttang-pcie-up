@@ -26,6 +26,8 @@ TRIES=3
 JTAG_WAIT=60
 LINK_WAIT=20
 LOAD_CMD=
+# Optional configuration on the Pi, outside the source tree.
+# shellcheck source=/dev/null
 [ -r /etc/nexttang/pcie.conf ] && . /etc/nexttang/pcie.conf
 
 log() { echo "nexttang-pcie: $*"; }

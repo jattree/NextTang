@@ -49,6 +49,25 @@ class RzxPlayHostTest(unittest.TestCase):
         self.assertEqual(regs, REGS)
         self.assertEqual(ram, RAM)
 
+    def test_z80_version_1_ff_flags_mean_one(self) -> None:
+        data = bytearray(capture.z80_v1(REGS, RAM))
+        data[12] = 0xFF   # high R bit set, RAM uncompressed
+        data[30:34] = b"\xed\xed\x05\x55"
+        self.assertEqual(play.parse_z80(bytes(data)), (REGS, bytes(data[30:])))
+
+    def test_z80_version_2_compressed_pages(self) -> None:
+        data = bytearray(capture.z80_v1(REGS, RAM)[:30])
+        data[6:8] = b"\x00\x00"
+        data += struct.pack("<HHB", 23, REGS["PC"], 0) + bytes(20)
+        for page in (4, 5, 8):
+            packed = bytes([0xED, 0xED, 128, page]) * 128
+            data += struct.pack("<HB", len(packed), page) + packed
+        expected = b"".join(bytes([page]) * 0x4000 for page in (8, 4, 5))
+        self.assertEqual(play.parse_z80(bytes(data)), (REGS, expected))
+        data[34] = 3     # hardware 3 means 128K in version 2
+        with self.assertRaisesRegex(ValueError, "not for a 48K"):
+            play.parse_z80(bytes(data))
+
     def test_z80_version_1_compressed(self) -> None:
         ram = bytes(100) + b"\xed\xed" + RAM[102:0xC000 - 50] + b"\x55" * 50
         packed = bytearray()

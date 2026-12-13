@@ -29,14 +29,11 @@ python3 "$repo_root/scripts/build_diagnostic_boot.py" \
     --source "$repo_root/firmware/clocktest/clocktest.asm" \
     --output "$out/bootrom.vhd"
 
-mapfile -t core_sources < <(
-    "$repo_root/boards/console138k/build_zxnext.sh" --profile diagnostic --print-sources |
-        grep -E '\.vhd$' | grep -v nexttang_diagnostic_bootrom
-)
+# shellcheck source=trace_sources.bash
+source "$repo_root/tests/sim/zxnext/trace_sources.bash"
+
 ghdl -i "${flags[@]}" --workdir="$out/work" "$out/bootrom.vhd" "${core_sources[@]}" \
-    "$repo_root/rtl/clock/nexttang_zxnext_cpu_enables.vhd" \
-    "$repo_root/tests/sim/zxnext/cpu_clock_reference_pkg.vhd" \
-    "$repo_root/tests/sim/zxnext/tb_zxnext_trace.vhd"
+    "${sim_sources[@]}" "$repo_root/tests/sim/zxnext/tb_zxnext_trace.vhd"
 ghdl -m "${flags[@]}" --workdir="$out/work" tb_zxnext_trace >/dev/null
 
 run() {

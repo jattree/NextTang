@@ -5,6 +5,7 @@
 set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 out=$(mktemp -d)
+trap 'rm -rf -- "$out"' EXIT
 iverilog -g2005 -o "$out/tb_dma.vvp" "$here/../rtl/nt_dma_writer.v" "$here/../rtl/nt_bar_completer.v" \
     "$here/../rtl/nt_tl_tx_mux.v" "$here/tb_dma.v"
 vvp "$out/tb_dma.vvp" | tee "$out/tb_dma.log" | tail -3

@@ -26,22 +26,19 @@ mkdir -p "$out/lib"
 python3 "$repo_root/scripts/build_diagnostic_boot.py" \
     --source "$repo_root/firmware/clocktest/clocktest.asm" \
     --output "$out/bootrom.vhd"
-mapfile -t core_sources < <(
-    "$repo_root/boards/console138k/build_zxnext.sh" --profile diagnostic --print-sources |
-        grep -E '\.vhd$' | grep -v nexttang_diagnostic_bootrom
-)
+# shellcheck source=trace_sources.bash
+source "$repo_root/tests/sim/zxnext/trace_sources.bash"
+
 ghdl -i "${flags[@]}" --workdir="$out/lib" "$out/bootrom.vhd" "${core_sources[@]}" \
-    "$repo_root/rtl/clock/nexttang_zxnext_cpu_enables.vhd" \
-    "$repo_root/rtl/debug/nexttang_rzx_player.vhd" \
-    "$repo_root/tests/sim/zxnext/cpu_clock_reference_pkg.vhd" \
-    "$repo_root/tests/sim/zxnext/tb_zxnext_trace.vhd"
+    "${sim_sources[@]}" "$repo_root/tests/sim/zxnext/tb_zxnext_trace.vhd"
 ghdl -m "${flags[@]}" --workdir="$out/lib" tb_zxnext_trace >/dev/null
 
+status=0
 (cd "$out/lib" &&
     ghdl -r "${flags[@]}" --workdir=. tb_zxnext_trace -gCYCLES="$cycles" -gMODE=enables \
-        -gTRACE_FILE="$out/trace.txt" -gPI_DEBUG=true -gG_OPTION=65522 -gWAIT_CYCLES=20 --ieee-asserts=disable >"$out/sim.log" 2>&1) || true
+        -gTRACE_FILE="$out/trace.txt" -gPI_DEBUG=true -gG_OPTION=65522 -gWAIT_CYCLES=20 --ieee-asserts=disable >"$out/sim.log" 2>&1) || status=$?
 grep "PI_DEBUG" "$out/sim.log" | grep -v "PI_DEBUG fetch" || true
-if grep -q "PI_DEBUG DONE" "$out/sim.log" && ! grep -q "FAIL\|mismatch\|never" "$out/sim.log"; then
+if ((status == 0)) && grep -q "PI_DEBUG DONE" "$out/sim.log" && ! grep -q "FAIL\|mismatch\|never" "$out/sim.log"; then
     echo "PI_DEBUG_RUN PASS"
 else
     echo "PI_DEBUG_RUN FAIL, see $out/sim.log"

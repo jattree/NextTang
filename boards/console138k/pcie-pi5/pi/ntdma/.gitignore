@@ -1,0 +1,9 @@
+# Linux Kbuild output and the userspace test executable.
+/.tmp_versions/
+/.*.cmd
+/*.o
+/*.ko
+/*.mod.c
+/Module.symvers
+/modules.order
+/ntdma_test

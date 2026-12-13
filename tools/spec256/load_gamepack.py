@@ -12,6 +12,9 @@ import sys
 import termios
 import time
 
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 from tools.spec256.gamepack import parse_gamepack
 
 
@@ -24,7 +27,11 @@ def configure_serial(descriptor: int, baud: int) -> None:
     speed_name = f"B{baud}"
     if not hasattr(termios, speed_name):
         raise RuntimeError(f"this system does not expose termios {speed_name}")
-    speed = getattr(termios, speed_name)
+    set_raw_serial(descriptor, getattr(termios, speed_name))
+
+
+def set_raw_serial(descriptor: int, speed: int) -> None:
+    """Set raw 8-bit mode at a termios speed constant."""
     attributes = termios.tcgetattr(descriptor)
     attributes[0] = 0
     attributes[1] = 0

@@ -1,6 +1,6 @@
 #!/bin/sh
 # ladder.sh: the DMA test ladder, stopping at the first failure.
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 step() { echo "=== $*"; }
 fail() { echo "LADDER STOPPED: $*"; ./aer.sh; exit 1; }
 sudo insmod ./ntdma.ko || fail insmod
