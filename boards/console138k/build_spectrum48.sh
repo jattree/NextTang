@@ -21,6 +21,7 @@ gfx_file=
 rom_gfx_file=
 palette_file=
 output_dir=
+system_next_roms=0
 print_sources=0
 
 profiles=(
@@ -42,7 +43,7 @@ valid_profile() {
 
 usage() {
     local IFS='|'
-    printf 'usage: boards/console138k/build_spectrum48.sh --toolchain vendor --profile %s [--vendor-source ABSOLUTE_DIRECTORY] [--tape ABSOLUTE_TZX_OR_ZIP] [--snapshot ABSOLUTE_SNA] [--gfx ABSOLUTE_GFX] [--rom-gfx ABSOLUTE_ROM_GFX] [--palette ABSOLUTE_PALETTE] --output ABSOLUTE_DIRECTORY\n' "${profiles[*]}"
+    printf 'usage: boards/console138k/build_spectrum48.sh --toolchain vendor --profile %s [--system-next-roms] [--vendor-source ABSOLUTE_DIRECTORY] [--tape ABSOLUTE_TZX_OR_ZIP] [--snapshot ABSOLUTE_SNA] [--gfx ABSOLUTE_GFX] [--rom-gfx ABSOLUTE_ROM_GFX] [--palette ABSOLUTE_PALETTE] --output ABSOLUTE_DIRECTORY\n' "${profiles[*]}"
     printf '%s\n' '       boards/console138k/build_spectrum48.sh --profile PROFILE --print-sources'
     printf '%s\n' '       boards/console138k/build_spectrum48.sh --list-profiles'
 }
@@ -50,6 +51,7 @@ usage() {
 while (($#)); do
     case "$1" in
         --list-profiles) printf '%s\n' "${profiles[@]}"; exit 0 ;;
+        --system-next-roms) system_next_roms=1; shift ;;
         --print-sources) print_sources=1; shift ;;
         --toolchain|--profile|--vendor-source|--tape|--snapshot|--gfx|--rom-gfx|--palette|--output)
             [[ $# -ge 2 ]] || { usage >&2; exit 2; }
@@ -82,6 +84,13 @@ fi
 if ! valid_profile "$profile"; then
     printf 'console138k spectrum build: profile not implemented: %s\n' "$profile" >&2
     exit 2
+fi
+
+if ((system_next_roms)); then
+    case "$profile" in
+        48k-loader|128k-loader|spec256-loader) ;;
+        *) echo '--system-next-roms requires 48k-loader, 128k-loader or spec256-loader' >&2; exit 2 ;;
+    esac
 fi
 
 # Validation, input conversion and the reproducibility manifest must agree.
@@ -620,6 +629,22 @@ if ((spec256_snapshot)); then
         "$repo_root/tools/spec256/render.py"
         "$repo_root/tools/spec256/hardware.py"
     )
+fi
+
+if ((system_next_roms)); then
+    loader="$repo_root/rtl/loader/nexttang_sd_rom_loader.v"
+    generated="$output_dir/nexttang_sd_rom_loader.v"
+    sed 's/parameter SYSTEM_NEXT = 0,/parameter SYSTEM_NEXT = 1,/' "$loader" >"$generated"
+    grep -q 'parameter SYSTEM_NEXT = 1,' "$generated" || exit 1
+    replaced=0
+    for i in "${!source_files[@]}"; do
+        if [[ ${source_files[$i]} == "$loader" ]]; then
+            source_files[i]="$generated"
+            replaced=1
+        fi
+    done
+    ((replaced)) || exit 1
+    hash_files+=("$generated")
 fi
 
 # The SD loader profiles read the machine ROMs from the card at boot

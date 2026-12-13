@@ -44,8 +44,10 @@ module testbench;
 """
 
 
-def run_bench(rom_count: int, body: str) -> str:
+def run_bench(rom_count: int, body: str, system: bool = False) -> str:
     bench = BENCH_HEAD.replace("@COUNT@", str(rom_count)) + body + "\nendmodule\n"
+    if system:
+        bench = bench.replace(".ROM_COUNT(", ".SYSTEM_NEXT(1), .ROM_COUNT(")
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         source = root / "tb.sv"
@@ -65,6 +67,36 @@ def run_bench(rom_count: int, body: str) -> str:
 
 
 class SdRomLoaderTests(unittest.TestCase):
+    def test_system_next_layout_and_combined_rom(self) -> None:
+        body = r"""
+ integer checked=0;
+ always @(negedge clock) if(rom_write_enable) begin
+   if({rom_write_index,rom_write_address}!==checked[14:0] ||
+      rom_write_data!==(checked[7:0]^8'h5a)) $fatal(1,"misrouted byte %0d",checked);
+   checked=checked+1;
+ end
+ initial begin
+  repeat(3)@(posedge clock);reset=0;storage_ready=1;
+  expect_directory(0);set_name(8,"machines");emit(8'h10,20,0);finish_scan();
+  expect_directory(20);set_name(8,"nexttang");emit(8'h10,80,0);
+  set_name(4,"NEXT");emit(8'h10,30,0);finish_scan();
+  expect_directory(30);set_name(@NAME@);emit(8'h20,99,@SIZE@);finish_scan();
+  wait(file_start);#1;if(file_size!=@SIZE@||file_cluster!=99)$fatal(1,"dispatch");
+  stream_rom(@TRANSFER@);
+  repeat(3)@(posedge clock);#1;
+  if(active||done!==(@SIZE@==@TRANSFER@)||error!==(@SIZE@!=@TRANSFER@)||
+     checked!=@TRANSFER@) $fatal(1,"transfer");
+  $display("SYSTEM_PASS");$finish;
+ end
+"""
+        for count, name in ((1, '6,"48.ROM"'), (2, '7,"128.rom"')):
+            size = 16384 * count
+            for length in (size, size - 1):
+                with self.subTest(count=count, length=length):
+                    stimulus = body.replace("@NAME@", name).replace("@SIZE@", str(size))
+                    self.assertIn("SYSTEM_PASS", run_bench(
+                        count, stimulus.replace("@TRANSFER@", str(length)), system=True))
+
     def test_128k_pair_is_found_case_insensitively_and_streamed_in_order(self) -> None:
         body = r"""
  initial begin
