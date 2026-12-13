@@ -80,3 +80,27 @@ The core contains GPL-3.0-or-later code, including the boot loader. Send
 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) and [`LICENSE`](../LICENSE) with it,
 name the exact commit it was built from, and give the boot loader's source as the
 [release](https://github.com/jattree/NextTang/releases/tag/nano20k-test-1) does.
+
+## Experimental direct inputs and sprite storage
+
+The default is still `--controls usb --sprite-lutram 0`. Keep direct switches
+disconnected on that image, including during power-up and flash fallback.
+These alternatives target passive contacts only. Verify the carrier, onboard
+LED loads and pin states before connecting anything. Never connect a powered
+controller or apply 5 V. Physical operation remains unverified.
+
+| Option | Right, left, down, up, fire (FPGA pins) | Other connections |
+| --- | --- | --- |
+| `--controls db9` | 18, 20, 16, 19, 17 | Keeps the Pi interface, debug UART and one LED |
+| `--controls matrix` | 18, 20, 31, 19, 17 | Disconnect the Pi and header UART. Use `--pi-pins 0 --pi-i2s 0` |
+
+Matrix rows 0–7 use pins 26, 27, 16, 15, 28, 25, 29, 30. Only the selected
+row drives low. Columns 0–4 use pins 73, 74, 80, 85, 77 with pull-ups.
+This reuses the two spare SD data pins. Check SD operation, key rollover and
+ghosting on the actual assembly. Both options merge active-low switches with
+the left joystick and preserve Companion input when enabled.
+
+`--sprite-lutram N` asks Gowin to map the first N of the five 128 × 8 sprite
+attribute memories into distributed RAM. This trades logic for BSRAM without
+changing the imported sprite HDL. Check the generated GSC, resource report,
+timing and sprite behaviour again after any change to the upstream hierarchy.
