@@ -12,8 +12,11 @@ What is verified, and how, is recorded in the wiki
 
 ## Connection
 
-The debug UART is the external USB-UART adapter on the Console's R14/P14 pins
-(the status-line port), 115200 baud. Only one program may hold the port: close
+The debug UART is on the Console's PMOD0 socket (J6, between the MODE button and
+the GBA header), 115200 baud, 3.3 V: the core transmits on pin 8 (FPGA pin E18,
+the status-line port) and receives on pin 9 (G21); pin 3 is ground. Connect a
+USB-UART adapter's RXD to pin 8, its TXD to pin 9 and its ground to pin 3, and
+leave the socket's 3.3 V pins (1 and 2) unconnected. Only one program may hold the port: close
 a terminal watching the status lines first.
 
 ## Command line
