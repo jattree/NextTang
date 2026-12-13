@@ -26,12 +26,32 @@ The stable commands are:
 | `make show-config` | Show toolchain, target, profile, and output directory |
 | `make doctor` | Report both toolchains without failing for missing FPGA tools |
 | `make doctor-strict TOOLCHAIN=vendor` | Require one selected toolchain |
-| `make check` | Run deterministic repository, shell, wiki, and unit checks |
-| `make synth TOOLCHAIN=... TARGET=... PROFILE=...` | Run a real board driver, once implemented |
+| `make check` | Run repository checks, shell lint, HDL lint, unit tests and simulations |
+| `make hdl-lint` | Elaborate the Console Spectrum profiles with Verilator and report GHDL findings |
+| `make synth TOOLCHAIN=vendor TARGET=console138k PROFILE=release` | Build the Console smoke image |
 | `make clean` | Remove only this repository's `build/` directory |
 
-Builds are isolated under `build/<toolchain>/<target>/<profile>/`. The directory
-is ignored by Git.
+`make synth` writes to `build/<toolchain>/<target>/<profile>/`. The Next core
+uses separate drivers for the [Console 138K](../README.md#developer-setup)
+and [Nano 20K](nano20k-build.md). The [build matrix](../scripts/build_matrix.sh)
+lists only a subset of profiles. Its Nano `skeleton` row checks sources and
+optionally elaborates them. The Nano build guide uses `first` for synthesis.
+
+### What the checks cover
+
+The test suite needs Icarus Verilog (`iverilog` and `vvp`), GHDL and sjasmplus.
+See [developer setup](../README.md#developer-setup) and the
+[reference versions](../toolchain/versions.env). The optional Python package
+`z80` enables the Spec256 dot-command emulator tests. Some tests need a
+locally supplied ROM or Gowin simulation library. Check the skip count.
+
+`make shell-lint` parses each script and runs ShellCheck when installed.
+`make hdl-lint` follows the profiles listed by
+`boards/console138k/build_spectrum48.sh --list-profiles`. It skips locally
+without Verilator, which CI requires. It looks on `PATH` and then in the OSS
+CAD Suite, while `make doctor` reports tools on `PATH` only. GHDL analysis
+is advisory. This gate does not cover the separate Next core drivers, vendor
+IP, timing closure or board operation.
 
 ## Gowin vendor flow
 
@@ -50,8 +70,9 @@ make doctor-strict TOOLCHAIN=vendor
 make synth TOOLCHAIN=vendor TARGET=console138k PROFILE=release
 ```
 
-The release command builds the hardware-verified Console 138K smoke image. It
-does not include the planned machine core or DDR3 controller.
+This release command builds the Console 138K smoke image without the machine
+core or DDR3 controller. The separate `build_spectrum48.sh --profile release`
+selects a different design.
 
 ### Local smoke-build evidence
 
@@ -114,18 +135,14 @@ newer, and openFPGALoader `1.1.1`. nextpnr 0.10 describes GW5AST-138C support as
 initial support; that is a starting point, not proof that the complete Next core,
 mixed VHDL/SystemVerilog input, DDR3 IP, or timing closure works.
 
-Source the OSS CAD Suite environment, then run:
+Source the OSS CAD Suite environment, then check tool availability:
 
 ```bash
 make doctor-strict TOOLCHAIN=oss
-make synth TOOLCHAIN=oss TARGET=console138k PROFILE=release
 ```
 
-Separately from either synthesis path, the doctor's `repo` group requires
-`iverilog`, `ghdl` and `sjasmplus`, because the test suite drives all three
-directly: the Verilog testbenches, the VHDL testbenches, and the diagnostic boot
-ROM respectively. Reference versions are pinned in `toolchain/versions.env`.
-`make check` cannot pass without them on any toolchain.
+The Console driver rejects `TOOLCHAIN=oss` even when the availability check
+passes.
 
 For the open flow the doctor requires `yosys`, `nextpnr-himbaechel`,
 `gowin_pack`, `ghdl`, and `openFPGALoader`. GHDL is included because the planned upstream core is VHDL-heavy,

@@ -6,14 +6,18 @@ and toolchains can coordinate.
 
 ## Set up the repository
 
-1. Install Git, GNU Make, Bash, and Python 3.12.
+1. Install Git, GNU Make, Bash, Python 3.12, Icarus Verilog, GHDL and
+   sjasmplus. See [developer setup](README.md#developer-setup) for versions
+   and installation instructions.
 2. Copy `.env.example` to `.env.local` and adjust paths for your machine.
 3. Follow [the toolchain guide](docs/toolchain.md) for Gowin EDA or the experimental
    open-source flow.
 4. Run `make doctor`, then `make check`.
 
-The deterministic checks do not need an FPGA toolchain. A real synthesis command
-does: `make synth TOOLCHAIN=vendor TARGET=console138k PROFILE=release`.
+The checks run without Gowin EDA or a board. The vendor command
+`make synth TOOLCHAIN=vendor TARGET=console138k PROFILE=release` builds the
+Console smoke image. See the [toolchain guide](docs/toolchain.md) for the
+separate Next core drivers.
 
 ## Change workflow
 
