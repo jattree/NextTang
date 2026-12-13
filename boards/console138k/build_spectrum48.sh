@@ -23,13 +23,33 @@ palette_file=
 output_dir=
 print_sources=0
 
+profiles=(
+    release ula ula-tape ula-usb-tape ula-tape-start-s1 ula-snapshot
+    spec256-snapshot spec256-snapshot-audio spec256-snapshot-audio-chuckie
+    spec256-runtime-audio bl616-keyboard-test keyboard-test
+    ula-ddr-upper ula-ddr-upper-tape 48k-usb-ddr-audio 128k-usb-ddr
+    48k-loader 128k-loader spec256-loader spec256-loader-romview
+    spec256-loader-bsrampalette spec256-loader-ddr3
+)
+
+valid_profile() {
+    local name
+    for name in "${profiles[@]}"; do
+        [[ "$1" == "$name" ]] && return 0
+    done
+    return 1
+}
+
 usage() {
-    printf '%s\n' 'usage: boards/console138k/build_spectrum48.sh --toolchain vendor --profile release|ula|ula-tape|ula-usb-tape|ula-tape-start-s1|ula-snapshot|spec256-snapshot|spec256-snapshot-audio|spec256-snapshot-audio-chuckie|spec256-runtime-audio|bl616-keyboard-test|keyboard-test|ula-ddr-upper|ula-ddr-upper-tape|48k-usb-ddr-audio|128k-usb-ddr|48k-loader|128k-loader|spec256-loader|spec256-loader-romview|spec256-loader-bsrampalette|spec256-loader-ddr3 [--vendor-source ABSOLUTE_DIRECTORY] [--tape ABSOLUTE_TZX_OR_ZIP] [--snapshot ABSOLUTE_SNA] [--gfx ABSOLUTE_GFX] [--rom-gfx ABSOLUTE_ROM_GFX] [--palette ABSOLUTE_PALETTE] --output ABSOLUTE_DIRECTORY'
+    local IFS='|'
+    printf 'usage: boards/console138k/build_spectrum48.sh --toolchain vendor --profile %s [--vendor-source ABSOLUTE_DIRECTORY] [--tape ABSOLUTE_TZX_OR_ZIP] [--snapshot ABSOLUTE_SNA] [--gfx ABSOLUTE_GFX] [--rom-gfx ABSOLUTE_ROM_GFX] [--palette ABSOLUTE_PALETTE] --output ABSOLUTE_DIRECTORY\n' "${profiles[*]}"
     printf '%s\n' '       boards/console138k/build_spectrum48.sh --profile PROFILE --print-sources'
+    printf '%s\n' '       boards/console138k/build_spectrum48.sh --list-profiles'
 }
 
 while (($#)); do
     case "$1" in
+        --list-profiles) printf '%s\n' "${profiles[@]}"; exit 0 ;;
         --print-sources) print_sources=1; shift ;;
         --toolchain|--profile|--vendor-source|--tape|--snapshot|--gfx|--rom-gfx|--palette|--output)
             [[ $# -ge 2 ]] || { usage >&2; exit 2; }
@@ -59,41 +79,34 @@ if ((!print_sources)) && [[ "$toolchain" != vendor ]]; then
     printf 'console138k spectrum build: toolchain not implemented: %s\n' "$toolchain" >&2
     exit 2
 fi
-if [[ "$profile" != release && "$profile" != ula && \
-      "$profile" != ula-tape && \
-      "$profile" != ula-usb-tape && \
-      "$profile" != ula-tape-start-s1 && \
-      "$profile" != ula-snapshot && \
-      "$profile" != spec256-snapshot && \
-      "$profile" != spec256-snapshot-audio && \
-      "$profile" != spec256-snapshot-audio-chuckie && \
-      "$profile" != spec256-runtime-audio && \
-      "$profile" != spec256-loader && \
-      "$profile" != spec256-loader-romview && \
-      "$profile" != spec256-loader-bsrampalette && \
-      "$profile" != spec256-loader-ddr3 && \
-      "$profile" != bl616-keyboard-test && \
-      "$profile" != keyboard-test && \
-      "$profile" != ula-ddr-upper && \
-      "$profile" != ula-ddr-upper-tape && \
-      "$profile" != 48k-usb-ddr-audio && \
-      "$profile" != 128k-usb-ddr && \
-      "$profile" != 48k-loader && "$profile" != 128k-loader ]]; then
+if ! valid_profile "$profile"; then
     printf 'console138k spectrum build: profile not implemented: %s\n' "$profile" >&2
     exit 2
 fi
-if ((!print_sources)) && [[ ("$profile" == ula-snapshot || "$profile" == spec256-snapshot || \
-       "$profile" == spec256-snapshot-audio || \
-       "$profile" == spec256-snapshot-audio-chuckie) && \
-      ("$snapshot_file" != /* || ! -f "$snapshot_file") ]]; then
+
+# Validation, input conversion and the reproducibility manifest must agree.
+tape=0
+snapshot=0
+spec256_snapshot=0
+usb=0
+case "$profile" in
+    ula-ddr-upper-tape|ula-tape|ula-usb-tape|ula-tape-start-s1) tape=1 ;;
+esac
+case "$profile" in
+    ula-snapshot) snapshot=1 ;;
+    spec256-snapshot*) snapshot=1; spec256_snapshot=1 ;;
+esac
+case "$profile" in
+    keyboard-test|ula-usb-tape|48k-usb-ddr-audio|128k-usb-ddr|48k-loader|128k-loader|spec256-*) usb=1 ;;
+esac
+
+if ((!print_sources && snapshot)) && [[ "$snapshot_file" != /* || ! -f "$snapshot_file" ]]; then
     printf '%s\n' 'console138k spectrum build: snapshot profile requires --snapshot ABSOLUTE_SNA' >&2
     exit 2
 fi
-if ((!print_sources)) && [[ ("$profile" == spec256-snapshot || "$profile" == spec256-snapshot-audio || \
-       "$profile" == spec256-snapshot-audio-chuckie) && \
-      ("$gfx_file" != /* || ! -f "$gfx_file" || \
-       "$rom_gfx_file" != /* || ! -f "$rom_gfx_file" || \
-       "$palette_file" != /* || ! -f "$palette_file") ]]; then
+if ((!print_sources && spec256_snapshot)) && [[ "$gfx_file" != /* || ! -f "$gfx_file" || \
+      "$rom_gfx_file" != /* || ! -f "$rom_gfx_file" || \
+      "$palette_file" != /* || ! -f "$palette_file" ]]; then
     printf '%s\n' 'console138k spectrum build: spec256 profile requires --gfx ABSOLUTE_GFX, --rom-gfx ABSOLUTE_ROM_GFX and --palette ABSOLUTE_PALETTE' >&2
     exit 2
 fi
@@ -122,10 +135,7 @@ if [[ "$profile" == ula-ddr-upper || \
         fi
     done
 fi
-if ((!print_sources)) && [[ ("$profile" == ula-ddr-upper-tape || "$profile" == ula-tape || \
-       "$profile" == ula-usb-tape || \
-       "$profile" == ula-tape-start-s1) && \
-      ("$tape_file" != /* || ! -f "$tape_file") ]]; then
+if ((!print_sources && tape)) && [[ "$tape_file" != /* || ! -f "$tape_file" ]]; then
     printf '%s\n' 'console138k spectrum build: tape profile requires --tape ABSOLUTE_TZX_OR_ZIP' >&2
     exit 2
 fi
@@ -259,39 +269,23 @@ else
     timing_constraints="$repo_root/boards/console138k/console138k_spectrum48.sdc"
 fi
 
-if ((!print_sources)) && [[ "$profile" == ula-ddr-upper-tape || "$profile" == ula-tape || \
-      "$profile" == ula-usb-tape || \
-      "$profile" == ula-tape-start-s1 ]]; then
+if ((!print_sources && tape)); then
     python3 "$repo_root/scripts/tzx_to_mem.py" \
         "$tape_file" "$output_dir/tape.mem" \
         --manifest "$output_dir/tape-input-sha256.txt" || exit 1
 fi
-if ((!print_sources)) && [[ "$profile" == keyboard-test || "$profile" == ula-usb-tape || \
-      "$profile" == 48k-usb-ddr-audio || \
-      "$profile" == 128k-usb-ddr || \
-      "$profile" == 48k-loader || "$profile" == 128k-loader || \
-      "$profile" == spec256-loader || \
-      "$profile" == spec256-loader-romview || \
-      "$profile" == spec256-loader-bsrampalette || \
-      "$profile" == spec256-loader-ddr3 || \
-      "$profile" == spec256-runtime-audio || \
-      "$profile" == spec256-snapshot || \
-      "$profile" == spec256-snapshot-audio || \
-      "$profile" == spec256-snapshot-audio-chuckie ]]; then
+if ((!print_sources && usb)); then
     cp "$repo_root/rtl/input/usb_hid_host_rom.mem" \
         "$output_dir/usb_hid_host_rom.mem"
 fi
-if ((!print_sources)) && [[ "$profile" == ula-snapshot || "$profile" == spec256-snapshot || \
-      "$profile" == spec256-snapshot-audio || \
-      "$profile" == spec256-snapshot-audio-chuckie ]]; then
+if ((!print_sources && snapshot)); then
     python3 "$repo_root/tools/spec256/snapshot.py" \
         "$snapshot_file" \
         "$output_dir/snapshot-ram.mem" \
         "$output_dir/snapshot-boot.mem" \
         --manifest "$output_dir/snapshot-input-sha256.txt" || exit 1
 fi
-if ((!print_sources)) && [[ "$profile" == spec256-snapshot || "$profile" == spec256-snapshot-audio || \
-      "$profile" == spec256-snapshot-audio-chuckie ]]; then
+if ((!print_sources && spec256_snapshot)); then
     python3 "$repo_root/tools/spec256/hardware.py" \
         "$snapshot_file" "$gfx_file" "$output_dir/spec256-ram.mem" \
         --rom-gfx "$rom_gfx_file" \
@@ -355,13 +349,7 @@ source_files=(
     "$repo_root/rtl/video/nexttang_tmds_encoder.v"
 )
 
-if [[ "$profile" == spec256-snapshot || "$profile" == spec256-snapshot-audio || \
-      "$profile" == spec256-loader || \
-      "$profile" == spec256-loader-romview || \
-      "$profile" == spec256-loader-bsrampalette || \
-      "$profile" == spec256-loader-ddr3 || \
-      "$profile" == spec256-runtime-audio || \
-      "$profile" == spec256-snapshot-audio-chuckie ]]; then
+if [[ "$profile" == spec256-* ]]; then
     source_files+=(
         "$repo_root/rtl/cpu/nexttang_spec256_cpu_cluster.vhd"
         "$repo_root/rtl/input/nexttang_post_tape_key_sequencer.v"
@@ -377,13 +365,7 @@ if [[ "$profile" == spec256-snapshot || "$profile" == spec256-snapshot-audio || 
         # Resolves 0xFF passthrough pixels to the ordinary Spectrum colour.
         "$repo_root/rtl/video/nexttang_spectrum_display.v"
     )
-    if [[ "$profile" == spec256-snapshot-audio || \
-          "$profile" == spec256-loader || \
-          "$profile" == spec256-loader-romview || \
-          "$profile" == spec256-loader-bsrampalette || \
-          "$profile" == spec256-loader-ddr3 || \
-          "$profile" == spec256-runtime-audio || \
-          "$profile" == spec256-snapshot-audio-chuckie ]]; then
+    if [[ "$profile" != spec256-snapshot ]]; then
         source_files+=(
             "$repo_root/rtl/audio/nexttang_beeper_pcm.v"
             "$repo_root/rtl/audio/nexttang_classic_audio_pcm.v"
@@ -398,10 +380,7 @@ if [[ "$profile" == spec256-snapshot || "$profile" == spec256-snapshot-audio || 
             "$repo_root/rtl/video/nexttang_gowin_hdmi_serializer.sv"
             "$repo_root/rtl/video/hdmi/hdmi.sv"
         )
-        if [[ "$profile" == spec256-loader || \
-              "$profile" == spec256-loader-romview || \
-              "$profile" == spec256-loader-bsrampalette || \
-              "$profile" == spec256-loader-ddr3 ]]; then
+        if [[ "$profile" == spec256-loader* ]]; then
             source_files+=(
                 "$repo_root/rtl/input/usb_hid_host_rom.v"
                 "$repo_root/rtl/input/nexttang_spec256_game_loader.v"
@@ -469,17 +448,7 @@ if [[ "$profile" == spec256-snapshot || "$profile" == spec256-snapshot-audio || 
             "$repo_root/boards/console138k/nexttang_console138k_spectrum48_spec256_snapshot.v"
         )
     fi
-elif [[ "$profile" == ula || "$profile" == ula-tape || \
-      "$profile" == ula-usb-tape || \
-      "$profile" == ula-tape-start-s1 || \
-      "$profile" == ula-snapshot || \
-      "$profile" == bl616-keyboard-test || \
-      "$profile" == keyboard-test || \
-      "$profile" == ula-ddr-upper || \
-      "$profile" == ula-ddr-upper-tape || \
-      "$profile" == 48k-usb-ddr-audio || \
-      "$profile" == 128k-usb-ddr || \
-      "$profile" == 48k-loader || "$profile" == 128k-loader ]]; then
+elif [[ "$profile" != release ]]; then
     source_files+=(
         "$repo_root/rtl/video/zxula_timing.vhd"
         "$repo_root/rtl/video/zxula.vhd"
@@ -641,54 +610,21 @@ hash_files+=("$pin_constraints_base" "$timing_constraints")
 if [[ -n "$pin_constraints_extra" ]]; then
     hash_files+=("$pin_constraints_extra")
 fi
-if [[ "$profile" == spec256-snapshot || "$profile" == spec256-snapshot-audio || \
-      "$profile" == spec256-loader || \
-      "$profile" == spec256-loader-romview || \
-      "$profile" == spec256-loader-bsrampalette || \
-      "$profile" == spec256-loader-ddr3 || \
-      "$profile" == spec256-runtime-audio || \
-      "$profile" == spec256-snapshot-audio-chuckie || \
-      "$profile" == ula || "$profile" == ula-tape || \
-      "$profile" == ula-usb-tape || \
-      "$profile" == ula-tape-start-s1 || \
-      "$profile" == ula-snapshot || \
-      "$profile" == bl616-keyboard-test || \
-      "$profile" == keyboard-test || \
-      "$profile" == ula-ddr-upper || \
-      "$profile" == ula-ddr-upper-tape || \
-      "$profile" == 48k-usb-ddr-audio || \
-      "$profile" == 128k-usb-ddr || \
-      "$profile" == 48k-loader || "$profile" == 128k-loader ]]; then
+if [[ "$profile" != release ]]; then
     hash_files+=(
         "$repo_root/boards/console138k/nexttang_console138k_spectrum48.v"
     )
 fi
-if [[ "$profile" == keyboard-test || "$profile" == ula-usb-tape || \
-      "$profile" == 48k-usb-ddr-audio || \
-      "$profile" == 128k-usb-ddr || \
-      "$profile" == 48k-loader || "$profile" == 128k-loader || \
-      "$profile" == spec256-loader || \
-      "$profile" == spec256-loader-romview || \
-      "$profile" == spec256-loader-bsrampalette || \
-      "$profile" == spec256-loader-ddr3 || \
-      "$profile" == spec256-runtime-audio || \
-      "$profile" == spec256-snapshot || \
-      "$profile" == spec256-snapshot-audio || \
-      "$profile" == spec256-snapshot-audio-chuckie ]]; then
+if ((usb)); then
     hash_files+=("$repo_root/rtl/input/usb_hid_host_rom.mem")
 fi
-if [[ "$profile" == ula-ddr-upper-tape || "$profile" == ula-tape || \
-      "$profile" == ula-usb-tape || \
-      "$profile" == ula-tape-start-s1 ]]; then
+if ((tape)); then
     hash_files+=("$repo_root/scripts/tzx_to_mem.py")
 fi
-if [[ "$profile" == ula-snapshot || "$profile" == spec256-snapshot || \
-      "$profile" == spec256-snapshot-audio || \
-      "$profile" == spec256-snapshot-audio-chuckie ]]; then
+if ((snapshot)); then
     hash_files+=("$repo_root/tools/spec256/snapshot.py")
 fi
-if [[ "$profile" == spec256-snapshot || "$profile" == spec256-snapshot-audio || \
-      "$profile" == spec256-snapshot-audio-chuckie ]]; then
+if ((spec256_snapshot)); then
     hash_files+=(
         "$repo_root/tools/spec256/gfx.py"
         "$repo_root/tools/spec256/render.py"
