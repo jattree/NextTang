@@ -552,6 +552,7 @@ module nexttang_nano20k_zxnext (
         assign usb_columns = 7'h7F;
     end
     endgenerate
+`ifdef NEXTTANG_DB9
     wire [7:0] scan_rows;
 `ifdef NEXTTANG_MATRIX
     // Never drive high into another pressed key on the same column.
@@ -561,11 +562,7 @@ module nexttang_nano20k_zxnext (
 `else
     wire [4:0] contacts = 5'h1f;
 `endif
-`ifdef NEXTTANG_DB9
     wire [4:0] switches = stick_n;
-`else
-    wire [4:0] switches = 5'h1f;
-`endif
     wire [6:0] combined_columns;
     wire [11:0] left_joystick;
     nexttang_direct_controls direct_controls (
@@ -574,11 +571,17 @@ module nexttang_nano20k_zxnext (
         .uart_keys(uart_row_keys), .joystick(left_joystick), .columns(combined_columns)
     );
 
+`endif
     membrane keyboard_scan (
         .i_CLK(clock_28), .i_CLK_EN(membrane_enable), .i_reset(machine_reset),
         .i_rows(keyboard_rows), .o_cols(keyboard_columns),
+`ifdef NEXTTANG_DB9
         .o_membrane_rows(scan_rows), .o_membrane_ridx(membrane_row),
         .i_membrane_cols(combined_columns),
+`else
+        .o_membrane_rows(), .o_membrane_ridx(membrane_row),
+        .i_membrane_cols(usb_columns & {2'b11, ~uart_row_keys}),
+`endif
         .i_cancel_extended_entries(keyboard_cancel_extended),
         .o_extended_keys(extended_keys));
     wire uart_tx;
@@ -669,7 +672,11 @@ module nexttang_nano20k_zxnext (
         .keymap_address(keymap_address), .keymap_data(keymap_data), .keymap_write(keymap_write),
         .keyboard_cancel_extended(keyboard_cancel_extended),
         .function_keys(functions_sync | companion_functions),
+`ifdef NEXTTANG_DB9
         .left_joystick(left_joystick),
+`else
+        .left_joystick(companion_joystick_left),
+`endif
         .right_joystick(companion_joystick_right),
         .mouse_x(companion_mouse_x), .mouse_y(companion_mouse_y),
         .mouse_buttons(companion_mouse_buttons), .mouse_wheel(companion_mouse_wheel),
