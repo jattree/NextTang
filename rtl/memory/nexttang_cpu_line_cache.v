@@ -27,14 +27,15 @@
 // before its answer has its memory work finished but is not answered, so the
 // answer cannot be taken by the next request.
 module nexttang_cpu_line_cache #(
-    parameter integer INDEX_BITS = 10
+    parameter integer INDEX_BITS = 10,
+    parameter integer ADDRESS_BITS = 21
 ) (
     input  wire         clock,
     input  wire         memory_available,
 
     input  wire         core_request,
     input  wire         core_read_n,
-    input  wire [20:0]  core_address,
+    input  wire [ADDRESS_BITS-1:0]  core_address,
     input  wire [7:0]   core_write_data,
     output reg  [7:0]   core_read_data,
     output wire         core_wait,
@@ -43,12 +44,12 @@ module nexttang_cpu_line_cache #(
     // complete. A read returns its whole line.
     output reg          down_request,
     output reg          down_read_n,
-    output reg  [20:0]  down_address,
+    output reg  [ADDRESS_BITS-1:0]  down_address,
     output reg  [7:0]   down_write_data,
     input  wire         down_complete,
     input  wire [127:0] down_read_line
 );
-    localparam integer TAG_BITS = 21 - 4 - INDEX_BITS;
+    localparam integer TAG_BITS = ADDRESS_BITS - 4 - INDEX_BITS;
     localparam integer LINES = 1 << INDEX_BITS;
 
     localparam [1:0] STATE_IDLE = 2'd0;
@@ -62,7 +63,7 @@ module nexttang_cpu_line_cache #(
     reg       down_busy = 1'b0;
 
     wire [INDEX_BITS-1:0] index = core_address[INDEX_BITS+3:4];
-    wire [TAG_BITS-1:0]   tag = core_address[20:INDEX_BITS+4];
+    wire [TAG_BITS-1:0]   tag = core_address[ADDRESS_BITS-1:INDEX_BITS+4];
     wire [3:0]            lane = core_address[3:0];
 
     // ------------------------------------------------------------ storage

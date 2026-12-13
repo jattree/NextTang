@@ -7,7 +7,8 @@
 // line interface and is responsible for controller-specific address and mask
 // conventions.
 module nexttang_cpu_memory_path #(
-    parameter integer MAX_WAIT_CYCLES = 1024
+    parameter integer MAX_WAIT_CYCLES = 1024,
+    parameter integer ADDRESS_BITS = 21
 ) (
     input  wire         machine_clock,
     input  wire         machine_reset,
@@ -15,7 +16,7 @@ module nexttang_cpu_memory_path #(
 
     input  wire         core_request,
     input  wire         core_read_n,
-    input  wire [20:0]  core_address,
+    input  wire [ADDRESS_BITS-1:0]  core_address,
     input  wire [7:0]   core_write_data,
     output wire [7:0]   core_read_data,
     output wire [127:0] core_read_line,
@@ -27,7 +28,7 @@ module nexttang_cpu_memory_path #(
     output wire         line_request,
     input  wire         line_ready,
     output wire         line_write,
-    output wire [16:0]  line_address,
+    output wire [ADDRESS_BITS-5:0]  line_address,
     output wire [127:0] line_write_data,
     output wire [15:0]  line_write_enable,
     input  wire         line_response_valid,
@@ -40,7 +41,7 @@ module nexttang_cpu_memory_path #(
     wire service_request;
     wire service_ready;
     wire service_write;
-    wire [20:0] service_address;
+    wire [ADDRESS_BITS-1:0] service_address;
     wire [7:0] service_write_data;
     wire service_response_valid;
     wire [7:0] service_read_data;
@@ -49,13 +50,14 @@ module nexttang_cpu_memory_path #(
     wire memory_byte_request;
     wire memory_byte_ready;
     wire memory_byte_write;
-    wire [20:0] memory_byte_address;
+    wire [ADDRESS_BITS-1:0] memory_byte_address;
     wire [7:0] memory_byte_write_data;
     wire memory_byte_response_valid;
     wire [7:0] memory_byte_read_data;
     wire [127:0] memory_byte_read_line;
 
     nexttang_cpu_memory_service #(
+        .ADDRESS_BITS(ADDRESS_BITS),
         .MAX_WAIT_CYCLES(MAX_WAIT_CYCLES)
     ) service (
         .clock(machine_clock),
@@ -82,7 +84,7 @@ module nexttang_cpu_memory_path #(
         .fault_calibration_lost(fault_calibration_lost)
     );
 
-    nexttang_memory_cdc_bridge clock_crossing (
+    nexttang_memory_cdc_bridge #(.ADDRESS_BITS(ADDRESS_BITS)) clock_crossing (
         .source_clock(machine_clock),
         .source_reset(machine_reset),
         .source_request(service_request),
@@ -105,7 +107,7 @@ module nexttang_cpu_memory_path #(
         .destination_read_line(memory_byte_read_line)
     );
 
-    nexttang_byte_line_adapter line_adapter (
+    nexttang_byte_line_adapter #(.ADDRESS_BITS(ADDRESS_BITS)) line_adapter (
         .clock(memory_clock),
         .reset(memory_reset),
         .byte_request(memory_byte_request),

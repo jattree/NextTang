@@ -21,7 +21,8 @@
 // and answers most reads from block RAM in two cycles.
 module nexttang_zxnext_memory_port #(
     parameter integer MAX_WAIT_CYCLES = 1024,
-    parameter integer CACHE = 0
+    parameter integer CACHE = 0,
+    parameter integer ADDRESS_BITS = 21
 ) (
     input  wire         machine_clock,
     input  wire         machine_reset,
@@ -29,7 +30,7 @@ module nexttang_zxnext_memory_port #(
 
     input  wire         core_request,
     input  wire         core_read_n,
-    input  wire [20:0]  core_address,
+    input  wire [ADDRESS_BITS-1:0]  core_address,
     input  wire [7:0]   core_write_data,
     output wire [7:0]   core_read_data,
     output wire         core_wait,
@@ -39,7 +40,7 @@ module nexttang_zxnext_memory_port #(
     output wire         line_request,
     input  wire         line_ready,
     output wire         line_write,
-    output wire [16:0]  line_address,
+    output wire [ADDRESS_BITS-5:0]  line_address,
     output wire [127:0] line_write_data,
     output wire [15:0]  line_write_enable,
     input  wire         line_response_valid,
@@ -54,12 +55,12 @@ module nexttang_zxnext_memory_port #(
     wire [127:0] path_read_line;
     wire path_request;
     wire path_read_n;
-    wire [20:0] path_address;
+    wire [ADDRESS_BITS-1:0] path_address;
     wire [7:0] path_write_data;
 
     generate
         if (CACHE != 0) begin : cached
-            nexttang_cpu_line_cache cache (
+            nexttang_cpu_line_cache #(.ADDRESS_BITS(ADDRESS_BITS)) cache (
                 .clock(machine_clock),
                 .memory_available(memory_available),
                 .core_request(core_request),
@@ -97,6 +98,7 @@ module nexttang_zxnext_memory_port #(
     endgenerate
 
     nexttang_cpu_memory_path #(
+        .ADDRESS_BITS(ADDRESS_BITS),
         .MAX_WAIT_CYCLES(MAX_WAIT_CYCLES)
     ) path (
         .machine_clock(machine_clock),

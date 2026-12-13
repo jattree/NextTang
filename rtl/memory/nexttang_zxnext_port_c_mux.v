@@ -21,26 +21,28 @@
 // acknowledge is seen, the acknowledge is a one-cycle pulse, and read data is
 // valid from the cycle after it. The slave lowers its request the cycle after
 // the acknowledge, so a request counts as new only once it has been seen low.
-module nexttang_zxnext_port_c_mux (
+module nexttang_zxnext_port_c_mux #(
+    parameter integer ADDRESS_BITS = 21
+) (
     input  wire        clock,
     input  wire        reset,
 
     input  wire        a_request,
     input  wire        a_read_n,
-    input  wire [20:0] a_address,
+    input  wire [ADDRESS_BITS-1:0] a_address,
     input  wire [7:0]  a_write_data,
     output wire        a_wait,
 
     input  wire        c_request,
     input  wire        c_read_n,
-    input  wire [20:0] c_address,
+    input  wire [ADDRESS_BITS-1:0] c_address,
     input  wire [7:0]  c_write_data,
     output reg         c_ack,
     output reg  [7:0]  c_read_data,
 
     output wire        down_request,
     output wire        down_read_n,
-    output wire [20:0] down_address,
+    output wire [ADDRESS_BITS-1:0] down_address,
     output wire [7:0]  down_write_data,
     input  wire        down_wait,
     input  wire [7:0]  down_read_data,
@@ -54,7 +56,7 @@ module nexttang_zxnext_port_c_mux (
     reg [1:0]  owner = PORT_A;
     reg        c_seen_low = 1'b1;
     reg        c_held_read_n = 1'b0;
-    reg [20:0] c_held_address = 21'd0;
+    reg [ADDRESS_BITS-1:0] c_held_address = 0;
     reg [7:0]  c_held_write_data = 8'd0;
 
     wire a_owns = owner == PORT_A;

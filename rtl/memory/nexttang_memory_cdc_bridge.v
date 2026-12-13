@@ -8,13 +8,15 @@
 // the two-flop synchroniser in the receiving clock domain.
 // Both resets belong to one reset epoch and must assert together if an
 // outstanding transaction is abandoned.
-module nexttang_memory_cdc_bridge (
+module nexttang_memory_cdc_bridge #(
+    parameter integer ADDRESS_BITS = 21
+) (
     input  wire        source_clock,
     input  wire        source_reset,
     input  wire        source_request,
     output wire        source_ready,
     input  wire        source_write,
-    input  wire [20:0] source_address,
+    input  wire [ADDRESS_BITS-1:0] source_address,
     input  wire [7:0]  source_write_data,
     output reg         source_response_valid,
     output reg  [7:0]  source_read_data,
@@ -25,7 +27,7 @@ module nexttang_memory_cdc_bridge (
     output reg         destination_request,
     input  wire        destination_ready,
     output reg         destination_write,
-    output reg  [20:0] destination_address,
+    output reg  [ADDRESS_BITS-1:0] destination_address,
     output reg  [7:0]  destination_write_data,
     input  wire        destination_response_valid,
     input  wire [7:0]  destination_read_data,
@@ -38,7 +40,7 @@ module nexttang_memory_cdc_bridge (
     reg source_outstanding;
     reg request_toggle;
     reg request_write_hold;
-    reg [20:0] request_address_hold;
+    reg [ADDRESS_BITS-1:0] request_address_hold;
     reg [7:0] request_write_data_hold;
 
     reg response_toggle;

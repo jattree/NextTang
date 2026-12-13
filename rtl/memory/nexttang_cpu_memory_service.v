@@ -4,7 +4,8 @@
 `default_nettype none
 
 module nexttang_cpu_memory_service #(
-    parameter integer MAX_WAIT_CYCLES = 1024
+    parameter integer MAX_WAIT_CYCLES = 1024,
+    parameter integer ADDRESS_BITS = 21
 ) (
     input  wire        clock,
     input  wire        reset,
@@ -12,7 +13,7 @@ module nexttang_cpu_memory_service #(
 
     input  wire        core_request,
     input  wire        core_read_n,
-    input  wire [20:0] core_address,
+    input  wire [ADDRESS_BITS-1:0] core_address,
     input  wire [7:0]  core_write_data,
     output reg  [7:0]  core_read_data,
     output reg  [127:0] core_read_line,
@@ -22,7 +23,7 @@ module nexttang_cpu_memory_service #(
     output reg         memory_request,
     input  wire        memory_ready,
     output reg         memory_write,
-    output reg  [20:0] memory_address,
+    output reg  [ADDRESS_BITS-1:0] memory_address,
     output reg  [7:0]  memory_write_data,
     input  wire        memory_response_valid,
     input  wire [7:0]  memory_read_data,

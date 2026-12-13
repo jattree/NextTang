@@ -35,7 +35,7 @@ print_sources=0
 print_top=0
 
 usage() {
-    printf '%s\n' 'usage: boards/console138k/build_zxnext.sh --toolchain vendor --profile diagnostic|diagnostic-ddr3|shared-ddr3 [--vendor-source ABSOLUTE_DIRECTORY] [--boot-image ABSOLUTE_FILE] --output ABSOLUTE_DIRECTORY'
+    printf '%s\n' 'usage: boards/console138k/build_zxnext.sh --toolchain vendor --profile diagnostic|diagnostic-ddr3|shared-ddr3|rewind-ddr3 [--vendor-source ABSOLUTE_DIRECTORY] [--boot-image ABSOLUTE_FILE] --output ABSOLUTE_DIRECTORY'
     printf '%s\n' '       boards/console138k/build_zxnext.sh --profile PROFILE [--vendor-source ABSOLUTE_DIRECTORY] --print-sources|--print-plan'
 }
 
@@ -79,8 +79,11 @@ case "$profile" in
         attempts=(3:1 1:1 2:2 2:1)
         ddr3=1
         ;;
-    shared-ddr3)
+    shared-ddr3|rewind-ddr3)
         base_name=nexttang_console138k_next_ddr3
+        if [[ $profile == rewind-ddr3 ]]; then
+            base_name=nexttang_console138k_rewind_ddr3
+        fi
         pins_base=console138k_zxnext_ddr3
         timing_base=console138k_next_ddr3
         synthesis_constraints=console138k_next.gsc
@@ -226,7 +229,18 @@ fi
 # even though Gowin receives only the wrapper.
 included_files=()
 if ((shared_machine)); then
-    source_files+=("$repo_root/boards/console138k/nexttang_console138k_next_ddr3.v")
+    if [[ $profile == rewind-ddr3 ]]; then
+        source_files+=(
+            "$repo_root/rtl/debug/nexttang_rzx_logger.v"
+            "$repo_root/rtl/debug/nexttang_rzx_uart.v"
+            "$repo_root/rtl/debug/nexttang_rzx_play_link.v"
+            "$repo_root/rtl/debug/nexttang_rzx_player.vhd"
+            "$repo_root/rtl/debug/nexttang_dirty_blocks.v"
+            "$repo_root/rtl/debug/nexttang_rewind_store.v"
+            "$repo_root/rtl/debug/nexttang_ring_control.v"
+        )
+    fi
+    source_files+=("$repo_root/boards/console138k/$base_name.v")
     included_files+=("$repo_root/boards/console138k/nexttang_console138k_next.v")
 elif ((ddr3)); then
     source_files+=("$repo_root/boards/console138k/nexttang_console138k_zxnext_ddr3.v")
