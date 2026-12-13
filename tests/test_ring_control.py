@@ -26,7 +26,8 @@ module testbench;
     reg reset = 1, command_valid = 0; reg [7:0] command_byte = 0;
     wire busy, spi_take, spi_select, spi_byte_valid, c_take, c_request, c_read_n, ring_tx, ring_tx_active;
     wire debug_uart_tx;
-    wire rzx_play_busy=0, rzx_play_tx=1, pi_session=0, pi_link_tx=1;
+    wire rzx_play_busy=0, rzx_play_tx=1, pi_link_tx=1;
+    reg pi_session=1;  // the debugger still reserves the idle line after setup
     wire capture_sending=0, capture_transmit=1, trace_frozen=0, trace_transmit=1;
     wire log_sending=0, log_transmit=1, status_transmit=0;
     reg rzx_busy=0, rzx_tx=1;
@@ -197,6 +198,7 @@ module testbench;
         // The host has the CPU stopped at the snapshot: prime.
         run(40); cpu_stopped = 1; remember(0);
         send("p"); finish_command; $display("");
+        pi_session = 0;
         cpu_stopped = 0;
         // Three checkpoints with the CPU running; each stops and restarts it.
         run(60); send("g"); @(posedge clock); wait (cpu_stopped); remember(1); finish_command;

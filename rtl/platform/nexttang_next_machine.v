@@ -1406,14 +1406,16 @@ module nexttang_next_machine #(
 
     // A host fallback primes the ring with the recorder already running.
     // Even idle bits between RZX bytes belong to that binary stream. When
-    // no stream owns the line, a ring report preempts periodic status.
+    // no stream owns the line, an explicitly requested report takes priority
+    // over status and the Pi link's two-second idle reservation. Ring commands
+    // are decoded only outside a Pi frame. The host waits for each reply.
     assign debug_uart_tx = rzx_play_busy ? rzx_play_tx
                           : rzx_busy ? rzx_tx
+                          : ring_tx_active ? ring_tx
                           : pi_session ? pi_link_tx
                           : capture_sending ? capture_transmit
                           : trace_frozen ? trace_transmit
                           : log_sending ? log_transmit
-                          : ring_tx_active ? ring_tx
                           : status_transmit;
 endmodule
 
