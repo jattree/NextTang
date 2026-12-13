@@ -229,6 +229,10 @@ All targets will use the same core and debugger protocol. Features
 that depend on available FPGA resources will be discovered at runtime through a
 capability bitmap instead of creating incompatible tools.
 
+The [Nano carrier study](docs/nano20k-carrier/README.md) explores a
+Spectrum case build with a membrane keyboard, two joystick ports, analogue
+video and room for a Pi Zero W. It is a separate hardware proposal.
+
 ### Tang Nano 20K: USB chip (BL616) firmware
 
 The Nano 20K's USB-C socket belongs to a second chip, a Bouffalo BL616, which

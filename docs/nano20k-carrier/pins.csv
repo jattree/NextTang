@@ -1,0 +1,41 @@
+Header,Position,FPGA,Owner,Proposed,FPGA direction,Destination / existing load,USB profile
+J6,1,73,Pi,pi_uart_txd,IN,Pi 8 / GPIO14 TX,pi_uart_txd
+J6,2,74,Pi,pi_uart_rxd,OUT,Pi 10 / GPIO15 RX,pi_uart_rxd
+J6,3,75,Keep,companion_miso,OUT,BL616 MISO,companion_miso
+J6,4,85,Keep,sd_dat1,OUT,SD DAT1,sd_dat1
+J6,5,77,Pi,pi_i2s_bclk,IN,Pi 12 / GPIO18 BCLK,pi_i2s_bclk
+J6,6,15,Video,vclk,OUT,42.1875 MHz strobe,led[0]
+J6,7,16,Video,vfirst,OUT,First transfer,led[1]
+J6,8,27,Pi,pi_mosi,IN,Pi 19 / GPIO10 MOSI,pi_mosi
+J6,9,28,Pi,pi_sclk,IN,Pi 23 / GPIO11 SCLK,pi_sclk
+J6,10,25,Pi,pi_ce0_n,IN,Pi 24 / GPIO8 CE0,pi_ce0_n
+J6,11,26,Pi,pi_miso,OUT,Pi 21 / GPIO9 MISO,pi_miso
+J6,12,29,RTC,rtc_scl,OD,Clock SCL,debug_uart_tx
+J6,13,30,RTC,rtc_sda,OD,Clock SDA,debug_uart_rx
+J6,14,31,Pi,pi_i2s_lrclk,IN,Pi 35 / GPIO19 LRCLK,pi_i2s_lrclk
+J6,15,17,Video,vd[0],OUT,Video D0,led[2]
+J6,16,20,Video,vd[3],OUT,Video D3,led[5]
+J6,17,19,Video,vd[2],OUT,Video D2,led[4]
+J6,18,18,Video,vd[1],OUT,Video D1,led[3]
+J6,19,,Power,3V3,-,Nano 3V3 / no feed,-
+J6,20,,Power,GND,-,Common ground,-
+J5,1,,Power,5V,-,Nano 5 V rail / no feed,-
+J5,2,,Power,GND,-,Common ground,-
+J5,3,76,Keep,companion_mosi,IN,BL616 MOSI,companion_mosi
+J5,4,80,Keep,sd_dat2,OUT,SD DAT2,sd_dat2
+J5,5,42,Pi,pi_i2s_data,IN,Pi 40 / GPIO21 DOUT,pi_i2s_data
+J5,6,41,Tape,ear_in,IN,EAR comparator,-
+J5,7,56,Audio,amp_bclk,OUT,Stereo DAC BCLK,amp_bclk
+J5,8,54,Audio,amp_data,OUT,Stereo DAC DIN,amp_data
+J5,9,51,Audio,amp_enable,OUT,Onboard PA enable only,amp_enable
+J5,10,48,ESP,esp_reset_n,OD,ESP-01 RST,esp_reset_n
+J5,11,55,Audio,amp_lrck,OUT,Stereo DAC LRCLK,amp_lrck
+J5,12,49,Keep,LCD BL,-,Backlight boost enable,-
+J5,13,86,Keep,companion_cs_n,IN,BL616 select,companion_cs_n
+J5,14,79,Keep,WS2812,-,Addressable LED,-
+J5,15,,Power,GND,-,Common ground,-
+J5,16,,Power,3V3,-,Nano 3V3 / no feed,-
+J5,17,72,ESP,esp_rx,IN,ESP-01 TX,esp_rx
+J5,18,71,ESP,esp_tx,OUT,ESP-01 RX,esp_tx
+J5,19,53,Keep,DDC SCL,-,HDMI DDC clock,-
+J5,20,52,Keep,DDC SDA,-,HDMI DDC data,-
