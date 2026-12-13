@@ -21,5 +21,6 @@ mkdir -p "$out"; out=$(cd -- "$out" && pwd -P)
   printf 'add_file {%s}\n' "$here/nano20k_sdram_eye.sdc"
   printf 'run all\n'
 } > "$out/build.tcl"
-cd "$out" && gw_sh build.tcl > build.log 2>&1 || { tail -20 build.log >&2; exit 1; }
+cd "$out"
+gw_sh build.tcl > build.log 2>&1 || { tail -20 build.log >&2; exit 1; }
 printf 'eye build: %s\n' "$out/impl/pnr/nano20k_sdram_eye.fs"

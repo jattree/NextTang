@@ -32,17 +32,22 @@ doctor-strict: ## Require the selected TOOLCHAIN to be ready.
 repo-check: ## Validate tracked files, local links, and generated-artifact policy.
 	@python3 $(REPO_ROOT)/scripts/check_repo.py
 
+SHELL_SCRIPTS := '*.sh' 'boards/console138k/pcie-pi5/pi/nexttang-pcie-up'
+
 shell-lint: ## Parse shell scripts and run ShellCheck when it is installed.
-	@bash -n $(REPO_ROOT)/scripts/*.sh $(REPO_ROOT)/tests/*.sh \
-		$(REPO_ROOT)/boards/*/*.sh
-	@if command -v shellcheck >/dev/null 2>&1; then \
-		shellcheck -x -P SCRIPTDIR $(REPO_ROOT)/scripts/*.sh \
-			$(REPO_ROOT)/tests/*.sh $(REPO_ROOT)/boards/*/*.sh; \
+	@# bash -n reads only its first script. Parse each file separately.
+	@cd "$(REPO_ROOT)"; \
+		git ls-files -z --cached --others --exclude-standard -- $(SHELL_SCRIPTS) '*.bash' | \
+			xargs -0 -n1 bash -n --
+	@cd "$(REPO_ROOT)"; \
+	if command -v shellcheck >/dev/null 2>&1; then \
+		git ls-files -z --cached --others --exclude-standard -- $(SHELL_SCRIPTS) | \
+			xargs -0 shellcheck -x -P SCRIPTDIR --; \
 	else \
 		printf '%s\n' 'shellcheck: SKIP (not installed)'; \
 	fi
 
-hdl-lint: ## Elaborate every board profile and lint its Verilog when Verilator is installed.
+hdl-lint: ## Lint Console 138K Spectrum profiles when Verilator is installed.
 	@$(REPO_ROOT)/scripts/hdl_lint.sh
 
 hdl-lint-strict: ## As hdl-lint, but fail on width and unconnected-pin warnings too.

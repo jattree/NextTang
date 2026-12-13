@@ -76,8 +76,6 @@ BINARY_SUFFIXES = GENERATED_SUFFIXES | {
     ".jpg",
     ".pdf",
     ".png",
-    ".sal",
-    ".sr",
     ".webp",
     ".zip",
 }
@@ -86,12 +84,13 @@ HTML_LINK = re.compile(r"(?:href|src)\s*=\s*['\"]([^'\"]+)['\"]", re.IGNORECASE)
 REMOTE_SCHEMES = {"data", "http", "https", "mailto"}
 FORBIDDEN_SVG_ELEMENTS = {"animate", "animatemotion", "animatetransform", "foreignobject", "script", "set"}
 SENSITIVE_FILENAMES = {"credentials.json", "flexlmrc", "license.dat", "token.json", "tokens.json"}
-SENSITIVE_SUFFIXES = {".lic", ".license", ".oauth.json"}
-SENSITIVE_PREFIXES = ("client_secret", "client_secrets")
+SENSITIVE_SUFFIXES = (".lic", ".license", ".oauth.json")
 REQUIRED_IGNORED_PATHS = {
     ".env.production",
     ".tools/oss-cad-suite/bin/yosys",
     "boards/console138k/impl/pnr/project.rpt",
+    "boards/console138k/pcie-pi5/pi/ntdma/ntdma.ko",
+    "boards/console138k/pcie-pi5/pi/ntdma/ntdma_test",
     "boards/console138k/src/ddr_ip/temp/DDR3/generated.vg",
     "boards/console138k/src/pll/gowin_pll_tmp.v",
     "build/vendor/console138k/release/nexttang.fs",
@@ -108,6 +107,7 @@ REQUIRED_IGNORED_PATHS = {
 REQUIRED_TRACKABLE_PATHS = {
     ".env.example",
     "boards/console138k/nexttang.gprj",
+    "boards/console138k/pcie-pi5/pi/ntdma/ntdma_test.c",
     "boards/console138k/src/constraints.cst",
     "boards/console138k/src/ddr_ip.ipc",
     "boards/console138k/src/timing.sdc",
@@ -156,9 +156,8 @@ def generated_artifact_error(relative: Path) -> str | None:
     name = relative.name.lower()
     if (
         name in SENSITIVE_FILENAMES
-        or relative.suffix.lower() in SENSITIVE_SUFFIXES
-        or name.endswith(".oauth.json")
-        or name.startswith(SENSITIVE_PREFIXES)
+        or name.endswith(SENSITIVE_SUFFIXES)
+        or name.startswith("client_secret")
     ):
         return f"credential or vendor license file is not allowed: {relative}"
     if relative.name == ".env" or (
@@ -176,7 +175,8 @@ def local_link_error(source: Path, destination: str, root: Path = REPO_ROOT) -> 
     destination = destination.strip()
     if destination.startswith("<") and destination.endswith(">"):
         destination = destination[1:-1]
-    destination = destination.split(maxsplit=1)[0]
+    elif destination:
+        destination = destination.split(maxsplit=1)[0]
     parsed = urllib.parse.urlsplit(destination)
     if not parsed.path or parsed.scheme.lower() in REMOTE_SCHEMES or destination.startswith("//"):
         return None
@@ -215,7 +215,7 @@ def svg_errors(path: Path, root: Path = REPO_ROOT) -> list[str]:
 
 
 def imported_upstream_paths(root: Path = REPO_ROOT) -> frozenset[str]:
-    """Paths taken byte-identical from an audited upstream tree.
+    """Audited imports, including those with recorded local changes.
 
     Their licences require the notices to survive redistribution and the audit
     records the blob each was taken from, so the project's own formatting rules
@@ -241,9 +241,13 @@ def imported_upstream_paths(root: Path = REPO_ROOT) -> frozenset[str]:
     return frozenset(paths)
 
 
-def text_errors(path: Path, root: Path = REPO_ROOT) -> list[str]:
+def text_errors(
+    path: Path, root: Path = REPO_ROOT, *, imports: frozenset[str] | None = None
+) -> list[str]:
     relative = path.relative_to(root)
-    if relative.as_posix() in imported_upstream_paths(root):
+    if imports is None:
+        imports = imported_upstream_paths(root)
+    if relative.as_posix() in imports:
         return []
     try:
         text = path.read_text(encoding="utf-8")
@@ -264,12 +268,13 @@ def text_errors(path: Path, root: Path = REPO_ROOT) -> list[str]:
 def check_repository(root: Path = REPO_ROOT) -> tuple[list[str], int]:
     errors = gitignore_errors(root)
     files = repository_files(root)
+    imports = imported_upstream_paths(root)
     for path in files:
         relative = path.relative_to(root)
         if error := generated_artifact_error(relative):
             errors.append(error)
         if path.suffix.lower() not in BINARY_SUFFIXES:
-            errors.extend(text_errors(path, root))
+            errors.extend(text_errors(path, root, imports=imports))
         if path.suffix.lower() == ".svg":
             errors.extend(svg_errors(path, root))
         if path.suffix.lower() == ".sh" and not path.stat().st_mode & stat.S_IXUSR:
