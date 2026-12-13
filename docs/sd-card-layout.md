@@ -68,3 +68,11 @@ that the ROMs needed by the selected loader are present. The tool rejects
 conflicting files and card-side symlinks. It does not format a card, obtain
 ROMs, convert games or validate the contents of a correctly sized ROM.
 Keep user files out of release packages.
+
+The Console driver also accepts `--system-next-roms` for the three standalone
+profiles `48k-loader`, `128k-loader` and `spec256-loader`. This selects the
+existing System/Next files directly. The 48K and Spec256 designs require
+`/machines/next/48.rom` (16 KiB). The 128K design requires a single
+`/machines/next/128.rom` (32 KiB, ROM 0 first). This option only changes
+the ROM lookup. Game directories are unchanged. The staging tool always
+uses the separate NextTang layout.
