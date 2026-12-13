@@ -8,9 +8,9 @@ create_clock -name pixel_clock -period 13.4454 [get_pins {video_pll/pll/CLKOUT1}
 # independent clocks hid a hold violation inside the ULA on its own 7 to 14 MHz
 # paths, because the tool could not know how they line up.
 create_clock -name clock_28 -period 35.714 [get_pins {machine_pll/pll/CLKOUT0}]
-create_generated_clock -name clock_14 -source [get_pins {machine_pll/pll/CLKOUT0}] -divide_by 2 [get_pins {machine_pll/divider_14/CLKOUT}]
-create_generated_clock -name clock_7 -source [get_pins {machine_pll/pll/CLKOUT0}] -divide_by 4 [get_pins {machine_pll/divider_7/CLKOUT}]
-create_generated_clock -name cpu_clock -source [get_pins {machine_pll/divider_7/CLKOUT}] -divide_by 2 [get_pins {cpu_clock_divided_s0/Q}]
+create_generated_clock -name clock_14 -source [get_pins {machine_pll/pll/CLKOUT0}] -divide_by 2 [get_pins {machine_pll/fabric_dividers.divider_14/CLKOUT}]
+create_generated_clock -name clock_7 -source [get_pins {machine_pll/pll/CLKOUT0}] -divide_by 4 [get_pins {machine_pll/fabric_dividers.divider_7/CLKOUT}]
+create_generated_clock -name cpu_clock -source [get_pins {machine_pll/fabric_dividers.divider_7/CLKOUT}] -divide_by 2 [get_pins {cpu_clock_divided_s0/Q}]
 create_clock -name memory_clock -period 2.500 [get_nets {memory_clock}]
 create_clock -name controller_clock -period 10.000 [get_pins {ddr3/gw3_top/u_ddr_phy_top/fclkdiv/CLKOUT}]
 

@@ -294,31 +294,22 @@ if ((!print_sources && spec256_snapshot)); then
         --manifest "$output_dir/spec256-input-sha256.txt" || exit 1
 fi
 
-if ((!print_sources)) && [[ -n "$pin_constraints_extra" ]]; then
+# Only the two diagnostic wrappers declare loopback_uart_rx. Other tops
+# either leave G21 unused or assign it to the game-pack input.
+pin_files=("$pin_constraints_base")
+if [[ -n "$pin_constraints_extra" ]]; then
+    pin_files+=("$pin_constraints_extra")
+fi
+if [[ "$profile" == keyboard-test || "$profile" == bl616-keyboard-test ]]; then
+    pin_files+=("$repo_root/boards/console138k/console138k_keyboard_loopback.cst")
+fi
+pin_constraints=$pin_constraints_base
+if ((!print_sources && ${#pin_files[@]} > 1)); then
     pin_constraints="$output_dir/$base_name.cst"
     {
-        printf '%s\n' '// Generated from the two repository constraint sources below.'
-        if [[ "$profile" == spec256-runtime-audio || \
-              "$profile" == spec256-loader || \
-              "$profile" == spec256-loader-romview || \
-              "$profile" == spec256-loader-bsrampalette || \
-              "$profile" == ula-usb-tape ]]; then
-            # G21 is the runtime game-pack input for this profile.  The base
-            # constraints use it for the diagnostic-only loopback input, which
-            # is not a port on the runtime top and cannot share the package pin.
-            awk '
-                /IO_LOC "loopback_uart_rx"/ { next }
-                /IO_PORT "loopback_uart_rx"/ { next }
-                FNR == 1 && NR != 1 { print "" }
-                { print }
-            ' "$pin_constraints_base" "$pin_constraints_extra"
-        else
-            awk 'FNR == 1 && NR != 1 { print "" } { print }' \
-                "$pin_constraints_base" "$pin_constraints_extra"
-        fi
+        printf '%s\n' '// Generated from the repository constraint sources below.'
+        awk 'FNR == 1 && NR != 1 { print "" } { print }' "${pin_files[@]}"
     } >"$pin_constraints"
-else
-    pin_constraints=$pin_constraints_base
 fi
 
 project_tcl="$output_dir/$base_name.tcl"
@@ -606,10 +597,7 @@ fi
 # only receives the wrapper as a source file, but the included top is still a
 # build input and must be present in the reproducibility manifest.
 hash_files=("${source_files[@]}")
-hash_files+=("$pin_constraints_base" "$timing_constraints")
-if [[ -n "$pin_constraints_extra" ]]; then
-    hash_files+=("$pin_constraints_extra")
-fi
+hash_files+=("${pin_files[@]}" "$timing_constraints")
 if [[ "$profile" != release ]]; then
     hash_files+=(
         "$repo_root/boards/console138k/nexttang_console138k_spectrum48.v"
