@@ -421,7 +421,7 @@ module nexttang_next_machine #(
     wire [7:0]  ring_c_write_data;
     wire        ring_spi_take, ring_spi_select, ring_spi_byte_valid;
     wire [7:0]  ring_spi_byte;
-    wire        ring_tx;
+    wire        ring_tx, ring_tx_active;
     wire        core_mreq_n;
     wire [7:0]  rzx_in_data;
 
@@ -1377,6 +1377,7 @@ module nexttang_next_machine #(
             .c_write_data(ring_c_write_data),
             .c_read_data(ram_c_read_data),
             .c_ack(ram_c_ack && ring_c_owns),
+            .tx_active(ring_tx_active),
             .tx(ring_tx)
         );
     end else begin : no_rewind_ring
@@ -1390,6 +1391,7 @@ module nexttang_next_machine #(
         assign ring_spi_byte_valid = 1'b0;
         assign ring_spi_byte = 8'h00;
         assign ring_tx = 1'b1;
+        assign ring_tx_active = 1'b0;
     end
     endgenerate
     assign ram_c_address = ring_c_owns ? ring_c_address[20:0] : core_c_address;
@@ -1402,13 +1404,17 @@ module nexttang_next_machine #(
         .ring_owns(ring_c_owns), .request(ram_c_request)
     );
 
-    assign debug_uart_tx = (rzx_play_busy ? rzx_play_tx
+    // A host fallback primes the ring with the recorder already running.
+    // Even idle bits between RZX bytes belong to that binary stream. When
+    // no stream owns the line, a ring report preempts periodic status.
+    assign debug_uart_tx = rzx_play_busy ? rzx_play_tx
                           : rzx_busy ? rzx_tx
                           : pi_session ? pi_link_tx
                           : capture_sending ? capture_transmit
                           : trace_frozen ? trace_transmit
                           : log_sending ? log_transmit
-                          : status_transmit) & ring_tx;
+                          : ring_tx_active ? ring_tx
+                          : status_transmit;
 endmodule
 
 `default_nettype wire
