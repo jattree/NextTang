@@ -2910,13 +2910,21 @@ module `NEXTTANG_SPECTRUM48_TOP #(
 `else
     wire loader_memory_fault = 1'b0;
 `endif
+`ifdef NEXTTANG_SPEC256_SD_PACK
+    // A rejected CRC/header holds the CPUs in reset. Keep the reason
+    // visible even after the menu has handed off to the decoder.
+    wire loader_pack_fault = loader_fault || (loader_menu_ready && loader_file_count == 0);
+`else
+    wire loader_pack_fault = 1'b0;
+`endif
     nexttang_loader_overlay loader_overlay(
         .clock(pixel_clock),
-        .enable(loader_menu_active||tape_fault||poke_fault||loader_memory_fault||rom_loader_error),
+        .enable(loader_pack_fault||loader_menu_active||tape_fault||poke_fault||loader_memory_fault||rom_loader_error),
         .ready(loader_menu_ready),
-        .error(loader_storage_error||loader_catalog_error||tape_fault||poke_fault||
+        .error(loader_pack_fault||loader_storage_error||loader_catalog_error||tape_fault||poke_fault||
                loader_memory_fault||rom_loader_error),
-        .diagnostic_code(rom_loader_error?4'd10:loader_memory_fault?4'd9:(tape_fault||poke_fault)?4'd8:
+        .diagnostic_code(rom_loader_error?4'd10:loader_memory_fault?4'd9:
+                         loader_pack_fault?4'd6:(tape_fault||poke_fault)?4'd8:
                          loader_storage_error?{1'b0,loader_storage_diagnostic}:4'd0),
         .x(hdmi_x),.y(hdmi_y),
         .selection(loader_selection),.file_count(loader_file_count),

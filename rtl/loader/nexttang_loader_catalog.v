@@ -67,7 +67,7 @@ module nexttang_loader_catalog #(
     reg [31:0] candidate_cluster = 0, candidate_size = 0;
     reg [7:0] candidate_length = 0, capture_index = 0;
     reg candidate_match = 0, scan_finished = 0;
-    reg [39:0] suffix = 0;
+    reg [55:0] suffix = 0;
     reg [31:0] clusters [0:MAX_ENTRIES-1];
     reg [31:0] sizes [0:MAX_ENTRIES-1];
     reg [7:0] lengths [0:MAX_ENTRIES-1];
@@ -116,18 +116,25 @@ module nexttang_loader_catalog #(
         begin target_length = MACHINE_KIND == 0 ? 9 : MACHINE_KIND == 1 ? 10 : 7; end
     endfunction
     function [2:0] suffix_format;
-        input [39:0] value;
+        input [63:0] value;
         begin
-            if (MACHINE_KIND == 2) suffix_format = FORMAT_NTSP;
+            // Keep the historical long extension alongside the card tool's .ntsp.
+            if (MACHINE_KIND == 2)
+                suffix_format = (value[39:0] == ".ntsp" || value == ".ntsp256") ?
+                                FORMAT_NTSP : FORMAT_UNKNOWN;
             else if (value[31:0] == 32'h2e746170) suffix_format = FORMAT_TAP;
             else if (value[31:0] == 32'h2e747a78) suffix_format = FORMAT_TZX;
             else if (value[31:0] == 32'h2e736e61) suffix_format = FORMAT_SNA;
             else if (value[31:0] == 32'h2e7a3830) suffix_format = FORMAT_Z80;
             else if (value[31:0] == 32'h2e706f6b) suffix_format = FORMAT_POK;
-            else if (value == 40'h2e6e747370) suffix_format = FORMAT_NTSP;
             else suffix_format = FORMAT_UNKNOWN;
         end
     endfunction
+
+    wire [2:0] candidate_format = suffix_format({suffix, lower(entry_name_data)});
+    wire supported_file = MACHINE_KIND == 2 ? candidate_format == FORMAT_NTSP :
+                          (candidate_format == FORMAT_POK || candidate_format == FORMAT_TAP ||
+                           candidate_format == FORMAT_TZX);
 
     // A synchronous, single-address name read lets Gowin infer BSRAM.  An
     // asynchronous 1,536-byte table becomes a huge cross-chip mux and made the
@@ -218,43 +225,48 @@ module nexttang_loader_catalog #(
                     file_count<=0;scan_finished<=0;state<=SCAN_TARGET;end
                 SCAN_TARGET:begin
                     if(storage_done)begin menu_ready<=1;menu_active<=1;
-                        selection<=MACHINE_KIND==2?6'd1:6'd0;state<=MENU;end
+                        selection <= (MACHINE_KIND == 2 && file_count != 0) ? 6'd1 : 6'd0;
+                        state<=MENU;end
                     else if(entry_valid&&!(entry_attributes&8'h18)&&file_count<MAX_ENTRIES)begin
                         candidate_cluster<=entry_cluster;candidate_size<=entry_size;
-                        candidate_length<=entry_name_length>MAX_NAME?MAX_NAME:entry_name_length;
+                        candidate_length<=entry_name_length;
                         capture_index<=0;entry_name_index<=0;suffix<=0;state<=CAPTURE_FILE;end
                 end
                 CAPTURE_FILE:begin
-                    names[file_count*MAX_NAME+capture_index]<=entry_name_data;
-                    suffix<={suffix[31:0],lower(entry_name_data)};
+                    // Only the label is clipped. Decide the type from the actual
+                    // end of the VFAT name, even on the 24-character Spec256 menu.
+                    if (capture_index < MAX_NAME)
+                        names[file_count*MAX_NAME+capture_index]<=entry_name_data;
+                    suffix<={suffix[47:0],lower(entry_name_data)};
                     if(capture_index+1>=candidate_length)begin
-                        // Classic machines currently consume tape streams;
-                        // snapshots remain invisible until their atomic CPU/RAM
-                        // restore path exists.  Spec256 accepts only its pack.
-                        if (suffix_format({suffix[31:0],lower(entry_name_data)})==FORMAT_POK ||
-                            (MACHINE_KIND==2 && suffix_format({suffix[31:0],lower(entry_name_data)})==FORMAT_NTSP) ||
-                            (MACHINE_KIND!=2 && (suffix_format({suffix[31:0],lower(entry_name_data)})==FORMAT_TAP ||
-                                                suffix_format({suffix[31:0],lower(entry_name_data)})==FORMAT_TZX))) begin
+                        if (supported_file) begin
                             clusters[file_count]<=candidate_cluster;sizes[file_count]<=candidate_size;
-                            lengths[file_count]<=candidate_length;
-                            formats[file_count]<=suffix_format({suffix[31:0],lower(entry_name_data)});
+                            lengths[file_count]<=candidate_length>MAX_NAME?MAX_NAME:candidate_length;
+                            formats[file_count]<=candidate_format;
                             file_count<=file_count+1'b1;
                         end
                         state<=SCAN_TARGET;
+                    end else if (capture_index == MAX_NAME-1 && candidate_length > MAX_NAME+8) begin
+                        capture_index<=candidate_length-8'd8;
+                        entry_name_index<=candidate_length-8'd8;
                     end else begin capture_index<=capture_index+1'b1;entry_name_index<=capture_index+1'b1;end
                 end
                 MENU:begin
-                    if(navigate_up)selection<=MACHINE_KIND==2?
-                        (selection<=1?file_count:selection-1'b1):
-                        (selection==0?file_count:selection-1'b1);
-                    else if(navigate_down)selection<=MACHINE_KIND==2?
-                        (selection>=file_count?6'd1:selection+1'b1):
-                        (selection>=file_count?6'd0:selection+1'b1);
-                    if(activate)begin
-                        if(selection==0&&MACHINE_KIND!=2)begin basic_selected<=1;menu_active<=0;state<=RUNNING;end
-                        else begin file_cluster<=clusters[selection-1];file_size<=sizes[selection-1];
-                            content_format<=formats[selection-1];file_start<=1;content_start<=1;
-                            menu_active<=0;state<=LOADING;end
+                    // Spec256 has no BASIC entry. An empty list must never
+                    // dispatch a read from cluster zero or index selection-1.
+                    if (MACHINE_KIND != 2 || file_count != 0) begin
+                        if(navigate_up)selection<=MACHINE_KIND==2?
+                            (selection<=1?file_count:selection-1'b1):
+                            (selection==0?file_count:selection-1'b1);
+                        else if(navigate_down)selection<=MACHINE_KIND==2?
+                            (selection>=file_count?6'd1:selection+1'b1):
+                            (selection>=file_count?6'd0:selection+1'b1);
+                        if(activate)begin
+                            if(selection==0&&MACHINE_KIND!=2)begin basic_selected<=1;menu_active<=0;state<=RUNNING;end
+                            else begin file_cluster<=clusters[selection-1];file_size<=sizes[selection-1];
+                                content_format<=formats[selection-1];file_start<=1;content_start<=1;
+                                menu_active<=0;state<=LOADING;end
+                        end
                     end
                 end
                 LOADING:if(storage_done)begin content_done<=1;menu_active<=0;state<=RUNNING;end

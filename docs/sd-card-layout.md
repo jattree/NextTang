@@ -47,9 +47,22 @@ Three Weeks in Paradise turbo-loader remains incompatible. A timing-clean
 local-memory Spec256 image has cataloged `/games/Spec256`, streamed and accepted
 one exact Jetpac pack and reached enhanced gameplay. These are bounded hardware
 results; TAP, other games, the combined Spec256/DDR3 profile and broad card/file
-compatibility remain unverified. Card-loaded ROMs are simulated and lint-verified
-and not yet observed on hardware.
-SNA/Z80 files are hidden until atomic snapshot restore exists.
+compatibility remain unverified.
+
+On 13 December 2026 the Console 138K System/Next ROM variants at
+`95148d0` reached all three menus from an existing card. Separate temporary
+builds of `3a849af` with a single injected Enter press reached the 48K startup
+screen and the 128K system menu. These checks did not exercise physical keys
+or the separate NextTang ROM layout. The old Spec256 selector also listed
+raw snapshots, then stalled in reset on a rejected header.
+
+The standalone Spec256 loader looks for `.ntsp` packs (also legacy
+`.ntsp256`). Raw `.256` files used by other tools and `.sna` snapshots
+cannot boot this loader. The menu shows up to eight packs. `ERROR SPC`
+means the directory contains no recognised pack or the decoder rejected
+a pack. Check the extension and the version-2 header and CRC, then reset.
+A matching filename alone does not verify a pack. The classic loaders hide
+SNA/Z80 files until atomic snapshot restore exists.
 
 ## Preparing an empty staging directory
 
