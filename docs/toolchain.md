@@ -54,7 +54,8 @@ and Nano 20K (first). To check a single Next wrapper, run
 `scripts/hdl_lint.sh --profile nano20k/first`. It skips locally
 without Verilator, which CI requires. It looks on `PATH` and then in the OSS
 CAD Suite, while `make doctor` reports tools on `PATH` only. GHDL analysis
-is advisory. Verilator treats VHDL and vendor IP as black boxes. Timing
+is advisory. Missing ports on known modules fail the default check.
+Verilator treats VHDL and vendor IP as black boxes. Timing
 and board operation need separate checks. With GHDL and sjasmplus installed,
 `make check` also elaborates the current clock and Spec256 trace benches.
 Run the standalone simulations separately for behaviour checks.

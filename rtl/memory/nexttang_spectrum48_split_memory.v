@@ -87,6 +87,7 @@ module nexttang_spectrum48_split_memory #(
         .core_address({5'b00000, selected_address}),
         .core_write_data(selected_write_data),
         .core_read_data(upper_read_data),
+        .core_read_line(),
         .core_wait(upper_wait),
         .core_complete(upper_transaction_complete),
         .memory_clock(memory_clock),

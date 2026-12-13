@@ -754,6 +754,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
 `endif
 
     nexttang_gowin_ddr3_ui_adapter memory_adapter (
+        .controller_request(),
         .clock(controller_clock),
         .reset(!controller_reset_n),
         .line_request(line_request),
@@ -1732,6 +1733,8 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .dbg_config_snapshot_valid(usb1_config_snapshot_valid),
         .dbg_full_speed(usb1_full_speed),
         .dbg_speed_sample(usb1_speed_sample),
+        .link_connected(), .report_seen(),
+        .dbg_trace(), .dbg_watchdog_pc(), .dbg_data0_handshake(), .dbg_idle_states(),
         .rom_addr(usb1_rom_address), .rom_dout(usb1_rom_data),
         .rom_en(usb1_rom_enable)
     );
@@ -1772,6 +1775,8 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .dbg_config_snapshot_valid(usb2_config_snapshot_valid),
         .dbg_full_speed(usb2_full_speed),
         .dbg_speed_sample(usb2_speed_sample),
+        .link_connected(), .report_seen(),
+        .dbg_trace(), .dbg_watchdog_pc(), .dbg_data0_handshake(), .dbg_idle_states(),
         .rom_addr(usb2_rom_address), .rom_dout(usb2_rom_data),
         .rom_en(usb2_rom_enable)
     );
@@ -1802,13 +1807,13 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .device_type(usb1_type), .modifiers(usb1_modifiers),
         .key1(usb1_key1), .key2(usb1_key2),
         .key3(usb1_key3), .key4(usb1_key4),
-        .key5(usb1_key5), .key6(usb1_key6), .keys(usb1_keyboard_keys)
+        .key5(usb1_key5), .key6(usb1_key6), .keys(usb1_keyboard_keys), .function_keys()
     );
     nexttang_usb_keyboard_matrix usb2_key_decode (
         .device_type(usb2_type), .modifiers(usb2_modifiers),
         .key1(usb2_key1), .key2(usb2_key2),
         .key3(usb2_key3), .key4(usb2_key4),
-        .key5(usb2_key5), .key6(usb2_key6), .keys(usb2_keyboard_keys)
+        .key5(usb2_key5), .key6(usb2_key6), .keys(usb2_keyboard_keys), .function_keys()
     );
 
     wire [4:0] usb1_kempston_async;
@@ -2254,6 +2259,9 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .reset(cpu_reset),
         .start(typing_finished),
         .clock_enable(cpu_wait_n),
+        // This instance reads the compiled tape image, never a stream.
+        .stream_data(8'd0), .stream_valid(1'b0), .stream_end(1'b0),
+        .stream_ready(), .first_data_bytes(),
         .ear(tape_ear),
         .active(tape_active),
         .finished(tape_finished),
@@ -2384,6 +2392,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
     wire [9:0]  vertical_position;
 
     nexttang_video_timing timing (
+        .alt_select(1'b0), .alt_active(),
         .pixel_clk(pixel_clock),
         .reset(pixel_reset),
         .hsync(timing_hsync),
@@ -2527,6 +2536,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
     wire output_frame_start = horizontal_position == 0 && vertical_position == 0;
 
     nexttang_framebuffer_scaler scaler (
+        .source_short(1'b0),
         .source_clock(clock_7),
         .source_reset(!machine_pll_locked),
         .source_frame_start(capture_frame_start),
@@ -3176,7 +3186,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .reset(cpu_reset),
 `endif
         .flags(status_flags),
-        .value(status_value),
+        .value(status_value), .extra(160'd0),
         .transmit(debug_uart_tx)
     );
 `endif
@@ -3204,7 +3214,7 @@ module `NEXTTANG_SPECTRUM48_TOP #(
         .reset(cpu_reset),
 `endif
         .flags(status_flags),
-        .value(status_value),
+        .value(status_value), .extra(160'd0),
         .transmit(debug_uart_tx)
     );
 `endif

@@ -276,6 +276,7 @@ module `NEXTTANG_ZXNEXT_TOP (
         // toggle is not needed.
         .layer2_address(layer2_address),
         .layer2_request_toggle(),
+        .layer2_prefetch_toggle(), .layer2_prefetch_address(),
         .layer2_data(layer2_data),
 
         .ram_c_address(ram_c_address),
@@ -423,6 +424,8 @@ module `NEXTTANG_ZXNEXT_TOP (
         .dbg_hid_report(), .dbg_hid_regs(), .dbg_byte_strobe(),
         .dbg_packet_valid(), .dbg_config_snapshot(),
         .dbg_config_snapshot_valid(), .dbg_full_speed(), .dbg_speed_sample(),
+        .link_connected(), .report_seen(),
+        .dbg_trace(), .dbg_watchdog_pc(), .dbg_data0_handshake(), .dbg_idle_states(),
         .rom_addr(usb1_rom_address), .rom_dout(usb1_rom_data),
         .rom_en(usb1_rom_enable)
     );
@@ -448,6 +451,8 @@ module `NEXTTANG_ZXNEXT_TOP (
         .dbg_hid_report(), .dbg_hid_regs(), .dbg_byte_strobe(),
         .dbg_packet_valid(), .dbg_config_snapshot(),
         .dbg_config_snapshot_valid(), .dbg_full_speed(), .dbg_speed_sample(),
+        .link_connected(), .report_seen(),
+        .dbg_trace(), .dbg_watchdog_pc(), .dbg_data0_handshake(), .dbg_idle_states(),
         .rom_addr(usb2_rom_address), .rom_dout(usb2_rom_data),
         .rom_en(usb2_rom_enable)
     );

@@ -36,7 +36,7 @@ while (($#)); do
         -h|--help)
             printf '%s\n' 'usage: scripts/hdl_lint.sh [--profile PROFILE] [--strict]'
             printf '%s\n' '  default: fail on elaboration errors, report warning counts'
-            printf '%s\n' '  --strict: fail on warnings too'
+            printf '%s\n' '  --strict: fail on all warnings too'
             exit 0
             ;;
         *) printf 'hdl-lint: unknown argument: %s\n' "$1" >&2; exit 2 ;;
@@ -136,13 +136,11 @@ verilator_flags+=(
 
 # What this gate enforces by default is elaboration: a profile whose Verilog
 # does not hold together is a failure, because that is the class of defect that
-# currently costs a multi-minute vendor build to discover. The width and
-# unconnected-pin warnings are counted and shown but do not fail the run --
-# there are hundreds of them in imported and original code alike, and turning
-# them all into blockers today would mean suppressing them wholesale, which
-# buys nothing. `--strict` promotes them once that backlog is worked down.
+# currently costs a multi-minute vendor build to discover. Require every
+# known port to be addressed. An unused output can be left explicitly open.
+# Strict mode additionally makes the remaining warnings fatal.
 if ((!strict)); then
-    verilator_flags+=(-Wno-fatal)
+    verilator_flags+=(-Wno-fatal -Werror-PINMISSING)
 fi
 
 work=$(mktemp -d)
