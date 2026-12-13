@@ -50,3 +50,21 @@ results; TAP, other games, the combined Spec256/DDR3 profile and broad card/file
 compatibility remain unverified. Card-loaded ROMs are simulated and lint-verified
 and not yet observed on hardware.
 SNA/Z80 files are hidden until atomic snapshot restore exists.
+
+## Preparing an empty staging directory
+
+For example, with the paths to your own files in shell variables, run
+
+```sh
+stage=$(mktemp -d)
+python3 tools/storage/make_card.py --card "$stage" --rom-48 "$rom48" \
+    --rom-128-0 "$rom128_0" --rom-128-1 "$rom128_1" \
+    --classic48 "$tapes48" --classic128 "$tapes128" --spec256 "$packs"
+python3 tools/storage/make_card.py --card "$stage" --check
+```
+
+Omit unused inputs. Missing optional files are listed as skipped, so check
+that the ROMs needed by the selected loader are present. The tool rejects
+conflicting files and card-side symlinks. It does not format a card, obtain
+ROMs, convert games or validate the contents of a correctly sized ROM.
+Keep user files out of release packages.
