@@ -184,6 +184,7 @@ module nexttang_next_machine #(
     // (nexttang_rtc), set from the debug UART (C and fourteen digits) or by
     // NextZXOS; nothing keeps the time while the board is off.
     parameter integer RTC = 0,
+    parameter integer PORT0_BYTES = 0,
     // 1: that clock's one-second counter in a GW2A DSP block (see nexttang_rtc).
     parameter integer RTC_DSP = 0,
     // clock_28's real frequency, for the RTC's second (Nano 20K: 28125000; at
@@ -311,7 +312,17 @@ module nexttang_next_machine #(
     // esp_uart_rx high where there is nothing to answer.
     input  wire        esp_uart_rx,
     output wire        esp_uart_tx,
-    output wire        esp_reset
+    output wire        esp_reset,
+    // Optional external Companion. Other shells leave this interface open.
+    input  wire [7:0]  port_rx,
+    input  wire        port_rx_valid,
+    output wire        port_rx_ready,
+    output wire [7:0]  port_tx,
+    output wire        port_tx_valid,
+    input  wire        port_tx_take,
+    output wire        port_reset,
+    input  wire        port_time_valid,
+    input  wire [7:0]  port_time_byte
 );
     initial begin
         host_keys = 40'b0;
@@ -447,6 +458,7 @@ module nexttang_next_machine #(
     reg [18:0] mouse_command_mask = 19'b0;
 
     zxnext #(
+        .g_port0_bytes(PORT0_BYTES),
         .g_video_def(3'b000),
         .g_version(8'h32),
         .g_sub_version(8'h05),   // official core 3.02.05
@@ -517,6 +529,13 @@ module nexttang_next_machine #(
         .i_SPI_SD_MISO(spi_sd_miso),
         .i_SPI_FLASH_MISO(1'b1),
 
+        .i_port_rx(PORT0_BYTES ? port_rx : 8'd0),
+        .i_port_valid(PORT0_BYTES ? port_rx_valid : 1'b0),
+        .o_port_ready(port_rx_ready),
+        .o_port_tx(port_tx),
+        .o_port_valid(port_tx_valid),
+        .i_port_take(PORT0_BYTES ? port_tx_take : 1'b0),
+        .o_port_reset(port_reset),
         .i_UART0_RX(esp_uart_rx),            // asynchronous: uart_rx registers it twice and filters it (debounce)
         .o_UART0_TX(esp_uart_tx),
         .i_UART0_CTS_n(1'b0),
@@ -998,7 +1017,8 @@ module nexttang_next_machine #(
         nexttang_rtc #(.CLOCK_HZ(MACHINE_HZ), .DSP_PRESCALER(RTC_DSP)) clock_chip (
             .clock(clock_28), .reset(!machine_locked),
             .scl(i2c_scl), .sda_in(i2c_sda), .sda_out(rtc_sda),
-            .command_valid(board_command_valid), .command_byte(command_byte),
+            .command_valid(PORT0_BYTES ? port_time_valid : board_command_valid),
+            .command_byte(PORT0_BYTES ? port_time_byte : command_byte),
             .valid());
     end else begin : no_rtc
         assign rtc_sda = 1'b1;

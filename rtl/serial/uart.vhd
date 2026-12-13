@@ -31,6 +31,7 @@ use ieee.std_logic_unsigned.all;
 entity uart is
    generic
    (
+      PORT0_BYTES : integer := 0;
       NOISE_REJECTION_BITS : positive := 2     -- pulse widths less than 2^NOISE_REJECTION_BITS / i_CLK will be rejected
    );
    port 
@@ -57,6 +58,14 @@ entity uart is
       
       o_uart0_hwflow       : out std_logic;   -- 1 = hardware flow control enabled
       
+      -- NextTang: optional byte link to Companion SYS port 0.
+      i_port_rx            : in std_logic_vector(7 downto 0) := (others => '0');
+      i_port_valid         : in std_logic := '0';
+      o_port_ready         : out std_logic;
+      o_port_tx            : out std_logic_vector(7 downto 0);
+      o_port_valid         : out std_logic;
+      i_port_take          : in std_logic := '0';
+      o_port_reset         : out std_logic;
       i_Rx_0               : in std_logic;
       o_Rx_0_rtr_n         : out std_logic;   -- 0 = ready to receive bytes
       
@@ -389,6 +398,23 @@ begin
    
    -- uart rx
    
+   -- Keep the original CPU register, FIFO and interrupt interface. In
+   -- byte mode only the line shifters are replaced. The shared RX RAM
+   -- may defer a write while the CPU reads, so wait for the staging byte.
+   o_port_reset <= uart0_fifo_reset;
+   o_port_ready <= not (uart0_fifo_reset or uart0_rx_avail_d or uart0_rx_fifo_full);
+   o_port_tx <= uart0_tx_byte(7 downto 0);
+   o_port_valid <= not (uart0_fifo_reset or uart0_tx_fifo_empty);
+
+   port_rx: if PORT0_BYTES /= 0 generate
+      uart0_rx_avail <= i_port_valid and not (uart0_fifo_reset or uart0_rx_avail_d or uart0_rx_fifo_full);
+      uart0_rx_byte <= i_port_rx;
+      uart0_rx_err_framing <= '0';
+      uart0_rx_err_parity <= '0';
+      uart0_rx_err_break <= '0';
+   end generate;
+
+   serial_rx: if PORT0_BYTES = 0 generate
    uart0_rx_mod: entity work.uart_rx
    generic map
    (
@@ -412,6 +438,8 @@ begin
 
       i_Rx                 => i_Rx_0
    );
+
+   end generate;
 
    uart0_rx_fifop: entity work.fifop
    generic map
@@ -450,6 +478,12 @@ begin
    
    -- uart tx
    
+   port_tx: if PORT0_BYTES /= 0 generate
+      Tx_0 <= '1';
+      uart0_tx_busy <= not (i_port_take or uart0_tx_fifo_empty);
+   end generate;
+
+   serial_tx: if PORT0_BYTES = 0 generate
    uart0_tx_mod: entity work.uart_tx
    generic map
    (
@@ -472,6 +506,7 @@ begin
 
       o_Tx                 => Tx_0
    );
+   end generate;
    
    process (i_CLK)
    begin

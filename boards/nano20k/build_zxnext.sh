@@ -150,6 +150,9 @@ source_files+=(
     "$repo_root/boards/nano20k/nano20k_zxnext.sdc"
     "$repo_root/boards/nano20k/nano20k_zxnext.gsc"
 )
+if ((pico_shield == 2)); then
+    source_files+=("$repo_root/rtl/input/nexttang_companion_port.v")
+fi
 # the Console's list may already carry some of these
 mapfile -t source_files < <(printf '%s\n' "${source_files[@]}" | awk '!seen[$0]++')
 

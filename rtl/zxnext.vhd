@@ -31,6 +31,7 @@ use work.Z80N_pack.all;
 entity zxnext is
    generic
    (
+      g_port0_bytes        : integer := 0;
       g_machine_id         : unsigned(7 downto 0);
       g_video_def          : unsigned(2 downto 0);
       g_version            : unsigned(7 downto 0);
@@ -171,6 +172,14 @@ entity zxnext is
       
       -- UART
       
+      -- NextTang: optional byte link to Companion SYS port 0.
+      i_port_rx            : in std_logic_vector(7 downto 0) := (others => '0');
+      i_port_valid         : in std_logic := '0';
+      o_port_ready         : out std_logic;
+      o_port_tx            : out std_logic_vector(7 downto 0);
+      o_port_valid         : out std_logic;
+      i_port_take          : in std_logic := '0';
+      o_port_reset         : out std_logic;
       i_UART0_RX           : in std_logic;
       o_UART0_TX           : out std_logic;
       i_UART0_CTS_n        : in std_logic;
@@ -4203,6 +4212,7 @@ end generate;
    uart_mod: entity work.uart
    generic map
    (
+      PORT0_BYTES          => g_port0_bytes,
       NOISE_REJECTION_BITS => 2
    )
    port map 
@@ -4229,6 +4239,13 @@ end generate;
       
       o_uart0_hwflow       => uart0_hwflow_en,
       
+      i_port_rx            => i_port_rx,
+      i_port_valid         => i_port_valid,
+      o_port_ready         => o_port_ready,
+      o_port_tx            => o_port_tx,
+      o_port_valid         => o_port_valid,
+      i_port_take          => i_port_take,
+      o_port_reset         => o_port_reset,
       i_Rx_0               => uart0_rx,
       o_Rx_0_rtr_n         => uart0_rx_rtr_n,
       

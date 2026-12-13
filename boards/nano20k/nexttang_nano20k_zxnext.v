@@ -401,6 +401,25 @@ module nexttang_nano20k_zxnext (
     // A USB keyboard through the on-board BL616 running FPGA-Companion (a USB-C
     // OTG splitter on the Nano's port): its SPI on pins 86/13/76/75
     // (nexttang_companion_keyboard). Its keys and F-keys add to the host's.
+`ifdef NEXTTANG_PICO_PORT
+    wire port_miso, hid_miso, port_irq_n, port_reset, port_time_valid;
+    wire [7:0] port_tx, port_rx, port_time_byte;
+    wire port_tx_valid, port_tx_take, port_rx_valid, port_rx_ready;
+    nexttang_companion_port port0 (
+        .clk(clock_28), .reset(machine_reset || port_reset),
+        .cs_n(companion_cs_n), .sclk(companion_sclk), .mosi(companion_mosi),
+        .miso(port_miso), .irq_n(port_irq_n),
+        .tx_byte(port_tx), .tx_valid(port_tx_valid), .tx_take(port_tx_take),
+        .rx_byte(port_rx), .rx_valid(port_rx_valid), .rx_ready(port_rx_ready),
+        .time_valid(port_time_valid), .time_byte(port_time_byte));
+    assign companion_miso = hid_miso | port_miso;
+    localparam integer PICO_READY = 1;
+`else
+    wire hid_miso;
+    wire port_irq_n = 1'b1;
+    assign companion_miso = hid_miso;
+    localparam integer PICO_READY = 0;
+`endif
     wire [39:0] companion_keys;
     wire [10:1] companion_functions;
     wire [11:0] companion_joystick_left, companion_joystick_right;
@@ -418,10 +437,10 @@ module nexttang_nano20k_zxnext (
         // KEY_MATRIX 0: keys go through the Next keymap. READY 0: the FPGA answers the
         // Companion as not ready, so it keeps forwarding keys. With READY 1 no key arrived
         // on the board (2026-12-11, Companion 1.4.36 with our lock-light build).
-        nexttang_companion_keyboard #(.KEY_MATRIX(0), .READY(0)) companion_keyboard (
+        nexttang_companion_keyboard #(.KEY_MATRIX(0), .READY(PICO_READY)) companion_keyboard (
             .clock(clock_28), .reset(machine_reset),
             .spi_cs_n(companion_cs_n), .spi_sclk(companion_sclk), .spi_mosi(companion_mosi),
-            .spi_miso(companion_miso), .lights_irq_n(companion_lights_irq_n),
+            .spi_miso(hid_miso), .lights_irq_n(companion_lights_irq_n),
             .keys(companion_keys), .function_keys(companion_functions),
             .seen(companion_seen), .keyboard_message(companion_message),
             .message_byte(companion_byte),
@@ -511,7 +530,7 @@ module nexttang_nano20k_zxnext (
         assign companion_message = 1'b0;
         assign companion_byte = 8'd0;
         assign report_tx = 1'b1;
-        assign companion_miso = 1'b1;
+        assign hid_miso = 1'b1;
     end
     endgenerate
     wire [39:0] all_keys = keys_sync | companion_keys;
@@ -562,6 +581,7 @@ module nexttang_nano20k_zxnext (
     wire esp_uart_tx;
     wire esp_reset;
     nexttang_next_machine #(
+        .PORT0_BYTES(PICO_READY),
         .LAYER2_UNITS(LAYER2_UNITS),
         .CORE_OPTION(CORE_OPTION),
         .MACHINE_HZ(28125000),            // clock_28 is 84.375 MHz / 3
@@ -675,6 +695,11 @@ module nexttang_nano20k_zxnext (
         .pi_i2s_lrclk(PI_SPI_PINS != 0 && PI_I2S != 0 ? pi_i2s_lrclk : 1'b0),
         .pi_i2s_data(PI_SPI_PINS != 0 && PI_I2S != 0 ? pi_i2s_data : 1'b0),
         .esp_uart_rx(ESP_UART == 2 ? esp_rx : ESP_UART == 1 ? (usb_uart_rx || !companion_seen) : 1'b1),
+`ifdef NEXTTANG_PICO_PORT
+        .port_tx(port_tx), .port_tx_valid(port_tx_valid), .port_tx_take(port_tx_take),
+        .port_rx(port_rx), .port_rx_valid(port_rx_valid), .port_rx_ready(port_rx_ready),
+        .port_reset(port_reset), .port_time_valid(port_time_valid), .port_time_byte(port_time_byte),
+`endif
         .esp_uart_tx(esp_uart_tx),
         .esp_reset(esp_reset)
     );
@@ -902,7 +927,7 @@ module nexttang_nano20k_zxnext (
                                                  : uart_tx & report_tx & probe_tx & dirty_tx;
 `ifdef NEXTTANG_PICO_SHIELD
     // Shield IRQ is dedicated. Never multiplex debugger bytes onto it.
-    assign companion_irq_n = companion_lights_irq_n;
+    assign companion_irq_n = companion_lights_irq_n && port_irq_n;
 `else
     // Pin 69: the BL616's serial RX (debugger firmware) until the Companion
     // is seen, then its interrupt line (the keyboard lights), or the ESP UART
