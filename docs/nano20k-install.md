@@ -19,7 +19,7 @@ expect the USB keyboard to work there.
 - A PC with a USB cable, to load the core
 
 A USB hub for a mouse and a pad is optional. So is a Pi Zero W: the same file works with one
-fitted. It has been run with the Pi on and with the Pi shut down, but not yet with nothing
+fitted (see [Adding a Pi Zero W](#adding-a-pi-zero-w)). It has been run with the Pi on and with the Pi shut down, but not yet with nothing
 on the header.
 
 ## 1. Prepare the SD card
@@ -89,6 +89,42 @@ After a few seconds the Sinclair Next screen appears, then the NextZXOS menu.
 | Ctrl or Alt | SYMBOL SHIFT |
 
 A pad works as a Kempston joystick in the left port. On an SNES-style pad, B is fire.
+
+## Adding a Pi Zero W
+
+A Pi Zero W is optional. Wired to the Nano's header, it gives the Next a debugger link, a
+serial port to the Pi and the Pi's sound. The test core already has these pins switched on.
+It takes ten wires:
+
+![Wiring between a Tang Nano 20K and a Raspberry Pi Zero W](nano20k-pi-zero-wiring.svg)
+
+| For | Nano pin | Pi pin | Pi signal | Which way |
+| --- | --- | --- | --- | --- |
+| Debug link | 27 | 19 | GPIO 10, SPI MOSI | Pi to Nano |
+| Debug link | 26 | 21 | GPIO 9, SPI MISO | Nano to Pi |
+| Debug link | 28 | 23 | GPIO 11, SPI SCLK | Pi to Nano |
+| Debug link | 25 | 24 | GPIO 8, SPI CE0 | Pi to Nano |
+| Serial port | 73 | 8 | GPIO 14, UART TXD | Pi to Nano |
+| Serial port | 74 | 10 | GPIO 15, UART RXD | Nano to Pi |
+| Sound | 77 | 12 | GPIO 18, I2S bit clock | Pi to Nano |
+| Sound | 31 | 35 | GPIO 19, I2S word clock | Pi to Nano |
+| Sound | 42 | 40 | GPIO 21, I2S data | Pi to Nano |
+| Ground | GND | 25 | GND | |
+
+The Nano pin numbers are the ones in Sipeed's pinout for the board. Pi pin numbers are the
+positions on its 40-pin header.
+
+- Each board keeps its own USB power. Only ground is shared: there is no 5V or 3V3 wire.
+- All signals are 3.3 V.
+- Wire it with both boards off, and with nothing else on the Nano's header.
+- Any ground pin on either board will do.
+
+This is the wiring on the project's own v3923 board. To use the debugger from the Pi, see
+[the debugger guide](debugger.md#from-a-raspberry-pi-wired-to-the-slave-nano-20k-with-a-pi-zero).
+Setting up the Pi itself is not covered here yet.
+
+If you build the core yourself, it needs `--pi-pins 1` for the debug link and serial port,
+and `--pi-i2s 1` for the sound. See [the build guide](nano20k-build.md).
 
 ## If something is wrong
 

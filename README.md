@@ -58,7 +58,8 @@ board, within the stated limits.
 There is a ready-made test core for the **v3923** board:
 [download](https://github.com/jattree/NextTang/releases/tag/nano20k-test-1), then follow
 [the install guide](docs/nano20k-install.md). To make the same file from source, see
-[the build guide](docs/nano20k-build.md).
+[the build guide](docs/nano20k-build.md). To add a Pi Zero W, see
+[the wiring](docs/nano20k-install.md#adding-a-pi-zero-w).
 
 ### The Next core
 

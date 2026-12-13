@@ -1,0 +1,244 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1366" viewBox="0 0 1500 1366" font-family="Liberation Sans, DejaVu Sans, sans-serif">
+<rect width="1500" height="1366" fill="#ffffff"/>
+<text x="40" y="52" font-size="30" font-weight="bold" fill="#111" text-anchor="start">Tang Nano 20K to Raspberry Pi Zero W: wiring for the NextTang core</text>
+<text x="40" y="86" font-size="19" font-weight="normal" fill="#111" text-anchor="start">Ten wires. Each board keeps its own USB power and only ground is shared: there is no 5V or 3V3 wire. Wire it with both boards off.</text>
+<text x="40" y="140" font-size="24" font-weight="bold" fill="#111" text-anchor="start">Tang Nano 20K, top view</text>
+<text x="40" y="166" font-size="17" font-weight="normal" fill="#444" text-anchor="start">Chip side up, USB-C at the top, as in Sipeed's pinout.</text>
+<rect x="150" y="190" width="170" height="820" rx="14" fill="#1d1d1d"/>
+<text x="235.0" y="224" font-size="17" font-weight="bold" fill="#ddd" text-anchor="middle">USB-C end</text>
+<text x="235.0" y="990" font-size="17" font-weight="bold" fill="#ddd" text-anchor="middle">HDMI end</text>
+<circle cx="172" cy="258" r="12" fill="#2563d9" stroke="#111" stroke-width="2"/>
+<text x="136" y="264" font-size="18" font-weight="bold" fill="#111" text-anchor="end">73</text>
+<rect x="289" y="249" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="264" font-size="18" font-weight="normal" fill="#111" text-anchor="start">5V</text>
+<circle cx="172" cy="294" r="12" fill="#7a4fd0" stroke="#111" stroke-width="2"/>
+<text x="136" y="300" font-size="18" font-weight="bold" fill="#111" text-anchor="end">74</text>
+<rect x="289" y="285" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="300" font-size="18" font-weight="normal" fill="#111" text-anchor="start">GND</text>
+<rect x="163" y="321" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="336" font-size="18" font-weight="normal" fill="#111" text-anchor="end">75</text>
+<rect x="289" y="321" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="336" font-size="18" font-weight="normal" fill="#111" text-anchor="start">76</text>
+<rect x="163" y="357" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="372" font-size="18" font-weight="normal" fill="#111" text-anchor="end">85</text>
+<rect x="289" y="357" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="372" font-size="18" font-weight="normal" fill="#111" text-anchor="start">80</text>
+<circle cx="172" cy="402" r="12" fill="#e754b8" stroke="#111" stroke-width="2"/>
+<text x="136" y="408" font-size="18" font-weight="bold" fill="#111" text-anchor="end">77</text>
+<circle cx="298" cy="402" r="12" fill="#f4f4f4" stroke="#111" stroke-width="2"/>
+<text x="334" y="408" font-size="18" font-weight="bold" fill="#111" text-anchor="start">42</text>
+<rect x="163" y="429" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="444" font-size="18" font-weight="normal" fill="#111" text-anchor="end">15</text>
+<rect x="289" y="429" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="444" font-size="18" font-weight="normal" fill="#111" text-anchor="start">41</text>
+<rect x="163" y="465" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="480" font-size="18" font-weight="normal" fill="#111" text-anchor="end">16</text>
+<rect x="289" y="465" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="480" font-size="18" font-weight="normal" fill="#111" text-anchor="start">56</text>
+<circle cx="172" cy="510" r="12" fill="#f2c80f" stroke="#111" stroke-width="2"/>
+<text x="136" y="516" font-size="18" font-weight="bold" fill="#111" text-anchor="end">27</text>
+<rect x="289" y="501" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="516" font-size="18" font-weight="normal" fill="#111" text-anchor="start">54</text>
+<circle cx="172" cy="546" r="12" fill="#f08a24" stroke="#111" stroke-width="2"/>
+<text x="136" y="552" font-size="18" font-weight="bold" fill="#111" text-anchor="end">28</text>
+<rect x="289" y="537" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="552" font-size="18" font-weight="normal" fill="#111" text-anchor="start">51</text>
+<circle cx="172" cy="582" r="12" fill="#e02424" stroke="#111" stroke-width="2"/>
+<text x="136" y="588" font-size="18" font-weight="bold" fill="#111" text-anchor="end">25</text>
+<rect x="289" y="573" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="588" font-size="18" font-weight="normal" fill="#111" text-anchor="start">48</text>
+<circle cx="172" cy="618" r="12" fill="#8b5a3c" stroke="#111" stroke-width="2"/>
+<text x="136" y="624" font-size="18" font-weight="bold" fill="#111" text-anchor="end">26</text>
+<rect x="289" y="609" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="624" font-size="18" font-weight="normal" fill="#111" text-anchor="start">55</text>
+<rect x="163" y="645" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="660" font-size="18" font-weight="normal" fill="#111" text-anchor="end">29</text>
+<rect x="289" y="645" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="660" font-size="18" font-weight="normal" fill="#111" text-anchor="start">49</text>
+<rect x="163" y="681" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="696" font-size="18" font-weight="normal" fill="#111" text-anchor="end">30</text>
+<rect x="289" y="681" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="696" font-size="18" font-weight="normal" fill="#111" text-anchor="start">86</text>
+<circle cx="172" cy="726" r="12" fill="#22b8cf" stroke="#111" stroke-width="2"/>
+<text x="136" y="732" font-size="18" font-weight="bold" fill="#111" text-anchor="end">31</text>
+<rect x="289" y="717" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="732" font-size="18" font-weight="normal" fill="#111" text-anchor="start">79</text>
+<rect x="163" y="753" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="768" font-size="18" font-weight="normal" fill="#111" text-anchor="end">17</text>
+<rect x="289" y="753" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="768" font-size="18" font-weight="normal" fill="#111" text-anchor="start">GND</text>
+<rect x="163" y="789" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="804" font-size="18" font-weight="normal" fill="#111" text-anchor="end">20</text>
+<rect x="289" y="789" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="804" font-size="18" font-weight="normal" fill="#111" text-anchor="start">3V3</text>
+<rect x="163" y="825" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="840" font-size="18" font-weight="normal" fill="#111" text-anchor="end">19</text>
+<rect x="289" y="825" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="840" font-size="18" font-weight="normal" fill="#111" text-anchor="start">72</text>
+<rect x="163" y="861" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="876" font-size="18" font-weight="normal" fill="#111" text-anchor="end">18</text>
+<rect x="289" y="861" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="876" font-size="18" font-weight="normal" fill="#111" text-anchor="start">71</text>
+<rect x="163" y="897" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="136" y="912" font-size="18" font-weight="normal" fill="#111" text-anchor="end">3V3</text>
+<rect x="289" y="897" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="912" font-size="18" font-weight="normal" fill="#111" text-anchor="start">53</text>
+<circle cx="172" cy="942" r="12" fill="#1a9e76" stroke="#111" stroke-width="2"/>
+<text x="136" y="948" font-size="18" font-weight="bold" fill="#111" text-anchor="end">GND</text>
+<rect x="289" y="933" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="334" y="948" font-size="18" font-weight="normal" fill="#111" text-anchor="start">52</text>
+<text x="470" y="140" font-size="24" font-weight="bold" fill="#111" text-anchor="start">The ten wires</text>
+<text x="470" y="166" font-size="17" font-weight="normal" fill="#444" text-anchor="start">Colours here only tell the lines apart. Any wire colour will do.</text>
+<text x="518" y="212" font-size="17" font-weight="bold" fill="#444" text-anchor="start">Nano pin</text>
+<text x="660" y="212" font-size="17" font-weight="bold" fill="#444" text-anchor="start">Pi pin</text>
+<text x="800" y="212" font-size="17" font-weight="bold" fill="#444" text-anchor="start">Pi signal</text>
+<text x="1110" y="212" font-size="17" font-weight="bold" fill="#444" text-anchor="start">Which way</text>
+<line x1="470" y1="224" x2="1440" y2="224" stroke="#bbb" stroke-width="1.5"/>
+<text x="470" y="264" font-size="20" font-weight="bold" fill="#111" text-anchor="start">Debug link</text>
+<text x="605" y="264" font-size="17" font-weight="normal" fill="#444" text-anchor="start">the Pi reaches the Next's debugger</text>
+<circle cx="484" cy="296" r="11" fill="#f2c80f" stroke="#111" stroke-width="2"/>
+<text x="518" y="302" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Nano 27</text>
+<text x="660" y="302" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Pi 19</text>
+<text x="800" y="302" font-size="19" font-weight="normal" fill="#111" text-anchor="start">GPIO 10, SPI MOSI</text>
+<text x="1110" y="302" font-size="19" font-weight="normal" fill="#111" text-anchor="start">Pi to Nano</text>
+<circle cx="484" cy="334" r="11" fill="#8b5a3c" stroke="#111" stroke-width="2"/>
+<text x="518" y="340" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Nano 26</text>
+<text x="660" y="340" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Pi 21</text>
+<text x="800" y="340" font-size="19" font-weight="normal" fill="#111" text-anchor="start">GPIO 9, SPI MISO</text>
+<text x="1110" y="340" font-size="19" font-weight="normal" fill="#111" text-anchor="start">Nano to Pi</text>
+<circle cx="484" cy="372" r="11" fill="#f08a24" stroke="#111" stroke-width="2"/>
+<text x="518" y="378" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Nano 28</text>
+<text x="660" y="378" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Pi 23</text>
+<text x="800" y="378" font-size="19" font-weight="normal" fill="#111" text-anchor="start">GPIO 11, SPI SCLK</text>
+<text x="1110" y="378" font-size="19" font-weight="normal" fill="#111" text-anchor="start">Pi to Nano</text>
+<circle cx="484" cy="410" r="11" fill="#e02424" stroke="#111" stroke-width="2"/>
+<text x="518" y="416" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Nano 25</text>
+<text x="660" y="416" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Pi 24</text>
+<text x="800" y="416" font-size="19" font-weight="normal" fill="#111" text-anchor="start">GPIO 8, SPI CE0</text>
+<text x="1110" y="416" font-size="19" font-weight="normal" fill="#111" text-anchor="start">Pi to Nano</text>
+<text x="470" y="472" font-size="20" font-weight="bold" fill="#111" text-anchor="start">Serial port</text>
+<text x="605" y="472" font-size="17" font-weight="normal" fill="#444" text-anchor="start">the Next's serial port to the Pi</text>
+<circle cx="484" cy="504" r="11" fill="#2563d9" stroke="#111" stroke-width="2"/>
+<text x="518" y="510" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Nano 73</text>
+<text x="660" y="510" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Pi 8</text>
+<text x="800" y="510" font-size="19" font-weight="normal" fill="#111" text-anchor="start">GPIO 14, UART TXD</text>
+<text x="1110" y="510" font-size="19" font-weight="normal" fill="#111" text-anchor="start">Pi to Nano</text>
+<circle cx="484" cy="542" r="11" fill="#7a4fd0" stroke="#111" stroke-width="2"/>
+<text x="518" y="548" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Nano 74</text>
+<text x="660" y="548" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Pi 10</text>
+<text x="800" y="548" font-size="19" font-weight="normal" fill="#111" text-anchor="start">GPIO 15, UART RXD</text>
+<text x="1110" y="548" font-size="19" font-weight="normal" fill="#111" text-anchor="start">Nano to Pi</text>
+<text x="470" y="604" font-size="20" font-weight="bold" fill="#111" text-anchor="start">Sound</text>
+<text x="605" y="604" font-size="17" font-weight="normal" fill="#444" text-anchor="start">the Pi's sound into the Next</text>
+<circle cx="484" cy="636" r="11" fill="#e754b8" stroke="#111" stroke-width="2"/>
+<text x="518" y="642" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Nano 77</text>
+<text x="660" y="642" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Pi 12</text>
+<text x="800" y="642" font-size="19" font-weight="normal" fill="#111" text-anchor="start">GPIO 18, I2S bit clock</text>
+<text x="1110" y="642" font-size="19" font-weight="normal" fill="#111" text-anchor="start">Pi to Nano</text>
+<circle cx="484" cy="674" r="11" fill="#22b8cf" stroke="#111" stroke-width="2"/>
+<text x="518" y="680" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Nano 31</text>
+<text x="660" y="680" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Pi 35</text>
+<text x="800" y="680" font-size="19" font-weight="normal" fill="#111" text-anchor="start">GPIO 19, I2S word clock</text>
+<text x="1110" y="680" font-size="19" font-weight="normal" fill="#111" text-anchor="start">Pi to Nano</text>
+<circle cx="484" cy="712" r="11" fill="#f4f4f4" stroke="#111" stroke-width="2"/>
+<text x="518" y="718" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Nano 42</text>
+<text x="660" y="718" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Pi 40</text>
+<text x="800" y="718" font-size="19" font-weight="normal" fill="#111" text-anchor="start">GPIO 21, I2S data</text>
+<text x="1110" y="718" font-size="19" font-weight="normal" fill="#111" text-anchor="start">Pi to Nano</text>
+<text x="470" y="774" font-size="20" font-weight="bold" fill="#111" text-anchor="start">Ground</text>
+<text x="605" y="774" font-size="17" font-weight="normal" fill="#444" text-anchor="start">any ground pin on either board will do</text>
+<circle cx="484" cy="806" r="11" fill="#1a9e76" stroke="#111" stroke-width="2"/>
+<text x="518" y="812" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Nano GND</text>
+<text x="660" y="812" font-size="19" font-weight="bold" fill="#111" text-anchor="start">Pi 25</text>
+<text x="800" y="812" font-size="19" font-weight="normal" fill="#111" text-anchor="start">GND</text>
+<text x="1110" y="812" font-size="19" font-weight="normal" fill="#111" text-anchor="start"></text>
+<text x="470" y="876" font-size="17" font-weight="normal" fill="#333" text-anchor="start">All signals are 3.3 V.</text>
+<text x="470" y="903" font-size="17" font-weight="normal" fill="#333" text-anchor="start">Take everything else off the Nano's header pins: the core drives some of them.</text>
+<text x="470" y="930" font-size="17" font-weight="normal" fill="#333" text-anchor="start">The core must be built with --pi-pins 1 (debug link and serial port) and --pi-i2s 1 (sound).</text>
+<text x="470" y="957" font-size="17" font-weight="normal" fill="#333" text-anchor="start">Nano 20K test core 1 has both. As wired on the project's own v3923 board.</text>
+<text x="40" y="1086" font-size="24" font-weight="bold" fill="#111" text-anchor="start">Raspberry Pi Zero W GPIO header, top view</text>
+<text x="40" y="1112" font-size="17" font-weight="normal" fill="#444" text-anchor="start">SD card on the left, header along the top edge. Pin 1 (square pad) is at the SD card end; even pins are the row on the board's edge.</text>
+<rect x="110" y="1148" width="1280" height="196" rx="14" fill="#1f6b3a"/>
+<text x="118" y="1252.0" font-size="17" font-weight="bold" fill="#e8f5e9" text-anchor="start">SD end</text>
+<text x="1382" y="1252.0" font-size="17" font-weight="bold" fill="#e8f5e9" text-anchor="end">far end</text>
+<rect x="145.0" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="154.0" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">2 5V</text>
+<rect x="145.0" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="154.0" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">1 3V3</text>
+<rect x="207.7" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="216.7" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">4 5V</text>
+<rect x="207.7" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="216.7" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">3</text>
+<rect x="270.4" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="279.4" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">6 GND</text>
+<rect x="270.4" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="279.4" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">5</text>
+<circle cx="342.1" cy="1188" r="12" fill="#2563d9" stroke="#111" stroke-width="2"/>
+<text x="342.1" y="1168" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">8</text>
+<rect x="333.1" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="342.1" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">7</text>
+<circle cx="404.8" cy="1188" r="12" fill="#7a4fd0" stroke="#111" stroke-width="2"/>
+<text x="404.8" y="1168" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">10</text>
+<rect x="395.8" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="404.8" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">9 GND</text>
+<circle cx="467.5" cy="1188" r="12" fill="#e754b8" stroke="#111" stroke-width="2"/>
+<text x="467.5" y="1168" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">12</text>
+<rect x="458.5" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="467.5" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">11</text>
+<rect x="521.2" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="530.2" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">14 GND</text>
+<rect x="521.2" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="530.2" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">13</text>
+<rect x="583.9000000000001" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="592.9000000000001" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">16</text>
+<rect x="583.9000000000001" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="592.9000000000001" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">15</text>
+<rect x="646.6" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="655.6" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">18</text>
+<rect x="646.6" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="655.6" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">17 3V3</text>
+<rect x="709.3000000000001" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="718.3000000000001" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">20 GND</text>
+<circle cx="718.3000000000001" cy="1304" r="12" fill="#f2c80f" stroke="#111" stroke-width="2"/>
+<text x="718.3000000000001" y="1334" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">19</text>
+<rect x="772.0" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="781.0" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">22</text>
+<circle cx="781.0" cy="1304" r="12" fill="#8b5a3c" stroke="#111" stroke-width="2"/>
+<text x="781.0" y="1334" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">21</text>
+<circle cx="843.7" cy="1188" r="12" fill="#e02424" stroke="#111" stroke-width="2"/>
+<text x="843.7" y="1168" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">24</text>
+<circle cx="843.7" cy="1304" r="12" fill="#f08a24" stroke="#111" stroke-width="2"/>
+<text x="843.7" y="1334" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">23</text>
+<rect x="897.4000000000001" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="906.4000000000001" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">26</text>
+<circle cx="906.4000000000001" cy="1304" r="12" fill="#1a9e76" stroke="#111" stroke-width="2"/>
+<text x="906.4000000000001" y="1334" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">25 GND</text>
+<rect x="960.1" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="969.1" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">28</text>
+<rect x="960.1" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="969.1" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">27</text>
+<rect x="1022.8000000000002" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="1031.8000000000002" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">30 GND</text>
+<rect x="1022.8000000000002" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="1031.8000000000002" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">29</text>
+<rect x="1085.5" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="1094.5" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">32</text>
+<rect x="1085.5" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="1094.5" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">31</text>
+<rect x="1148.2" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="1157.2" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">34 GND</text>
+<rect x="1148.2" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="1157.2" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">33</text>
+<rect x="1210.9" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="1219.9" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">36</text>
+<circle cx="1219.9" cy="1304" r="12" fill="#22b8cf" stroke="#111" stroke-width="2"/>
+<text x="1219.9" y="1334" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">35</text>
+<rect x="1273.6000000000001" y="1179" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="1282.6000000000001" y="1168" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">38</text>
+<rect x="1273.6000000000001" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="1282.6000000000001" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">37</text>
+<circle cx="1345.3" cy="1188" r="12" fill="#f4f4f4" stroke="#111" stroke-width="2"/>
+<text x="1345.3" y="1168" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">40</text>
+<rect x="1336.3" y="1295" width="18" height="18" fill="#c9a227" stroke="#555"/>
+<text x="1345.3" y="1334" font-size="15" font-weight="normal" fill="#ffffff" text-anchor="middle">39 GND</text>
+</svg>
