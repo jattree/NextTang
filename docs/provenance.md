@@ -138,8 +138,19 @@ On 2026-11-02 the core moved to official branch `30205`
 `scripts/merge_official_core.py`, which three-way merges each file in
 [`upstream-official-files.tsv`](upstream-official-files.tsv) against the
 official blob recorded there and updates the record. The next official
-release moves the same way: `scripts/merge_official_core.py --upstream DIR
---to REV --write`, then resolve any reported conflicts and rebuild.
+release starts with a read-only comparison in a clean working tree.
+
+```bash
+scripts/merge_official_core.py --upstream DIR --to REV \
+    --since 15e206dd0c55a887e292e5e7ff6f556f4404d70d
+```
+
+Use a clone containing both revisions and the recorded blobs. Replace the
+`--since` value after each import. Review `NEW` paths under `cores/zxnext/src`
+for any new modules and dependencies, including both board drivers and their
+simulation inputs. Review `LOOK` files by hand. Neither group is imported
+automatically or counted as a merge conflict. Repeat with `--write` only
+when ready to resolve conflicts, update the manifest and rebuild.
 
 - **Taken verbatim from 30205** (GPL-3.0-or-later, notices kept):
   `rtl/device/pi_debug_control/pi_debug_control_param.vhd` (David Saphier),
