@@ -127,6 +127,7 @@ module testbench;
     integer step;
     integer line;
     integer stale = 0;
+    integer full_reads = 0;
     integer seed;
     reg [127:0] data;
     reg [15:0] enable;
@@ -142,7 +143,6 @@ module testbench;
         for (step = 0; step < 4000; step = step + 1) begin
             line = $urandom %% 4;
             @(negedge clock);
-            while (!line_ready) @(negedge clock);
             line_address = line;
             if ($urandom %% 2) begin
                 data = {$urandom, $urandom, $urandom, $urandom};
@@ -156,7 +156,15 @@ module testbench;
             end else begin
                 line_write = 0;
             end
+            // Present a complete request before sampling ready, as the
+            // byte-to-line adapter does. No other transaction is in flight.
+            if (!line_write && !line_ready)
+                full_reads = full_reads + 1;
             line_request = 1;
+            @(posedge clock);
+            if (!line_write && !line_ready)
+                $fatal(1, "read stalled by a full posted-write table");
+            while (!line_ready) @(posedge clock);
             @(negedge clock);
             line_request = 0;
             while (!line_response_valid) @(negedge clock);
@@ -168,6 +176,7 @@ module testbench;
             end
             repeat ($urandom %% 4) @(negedge clock);
         end
+        $display("FULL_READS %%0d", full_reads);
         $display("STALE_READS %%0d", stale);
         $display("POSTED_WRITES_DONE");
         $finish;
@@ -184,6 +193,7 @@ class GowinDdr3PostedWritesTest(unittest.TestCase):
                     testbench(drain=48, visibility=40, expect_stale=False, seed=seed), ADAPTER_RTL)
                 self.assertIn("POSTED_WRITES_DONE", output)
                 self.assertIn("STALE_READS 0", output)
+                self.assertRegex(output, r"FULL_READS [1-9]")
 
     def test_too_short_a_drain_is_caught(self) -> None:
         output = run_testbench(testbench(drain=4, visibility=40, expect_stale=True), ADAPTER_RTL)
