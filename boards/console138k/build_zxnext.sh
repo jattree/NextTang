@@ -12,6 +12,11 @@
 # Sipeed's generated DDR3 controller, its Gowin_PLL wrapper and PLL_INIT, which
 # carry no redistribution grant and stay outside Git.
 #
+# The `shared-ddr3` profile is the DDR3 image built on the shared machine
+# (rtl/platform/nexttang_next_machine.v), the layer the Tang Nano 20K runs on,
+# through the board shell nexttang_console138k_next.v. It has no Spec256, and
+# it needs --vendor-source as `diagnostic-ddr3` does.
+#
 # --boot-image FILE replaces the diagnostic boot ROM with an already-built
 # image of at most 8 KiB, such as the Next's own boot loader from
 # scripts/build_next_ipl.sh. FILE.notice must hold its licence and copyright
@@ -29,7 +34,7 @@ boot_image=
 print_sources=0
 
 usage() {
-    printf '%s\n' 'usage: boards/console138k/build_zxnext.sh --toolchain vendor --profile diagnostic|diagnostic-ddr3 [--vendor-source ABSOLUTE_DIRECTORY] [--boot-image ABSOLUTE_FILE] --output ABSOLUTE_DIRECTORY'
+    printf '%s\n' 'usage: boards/console138k/build_zxnext.sh --toolchain vendor --profile diagnostic|diagnostic-ddr3|shared-ddr3 [--vendor-source ABSOLUTE_DIRECTORY] [--boot-image ABSOLUTE_FILE] --output ABSOLUTE_DIRECTORY'
     printf '%s\n' '       boards/console138k/build_zxnext.sh --profile PROFILE [--vendor-source ABSOLUTE_DIRECTORY] --print-sources'
 }
 
@@ -52,26 +57,44 @@ while (($#)); do
     esac
 done
 
+# pins_base names the .cst, timing_base the .sdc. The shared-machine image has
+# the same pins as the DDR3 image and its own timing and synthesis constraints,
+# because the core sits one level down, in the instance "machine".
+ddr3=0
+shared_machine=0
+synthesis_constraints=console138k_zxnext.gsc
 case "$profile" in
     diagnostic)
         base_name=nexttang_console138k_zxnext
-        constraints_base=console138k_zxnext
+        pins_base=console138k_zxnext
+        timing_base=console138k_zxnext
         attempts=(2:1 2:2 1:1)
         ;;
     diagnostic-ddr3)
         base_name=nexttang_console138k_zxnext_ddr3
-        constraints_base=console138k_zxnext_ddr3
+        pins_base=console138k_zxnext_ddr3
+        timing_base=console138k_zxnext_ddr3
         attempts=(3:1 1:1 2:2 2:1)
-        if [[ "$vendor_source" != /* || ! -d "$vendor_source" ]]; then
-            printf '%s\n' 'console138k zxnext build: diagnostic-ddr3 requires --vendor-source ABSOLUTE_DIRECTORY' >&2
-            exit 2
-        fi
+        ddr3=1
+        ;;
+    shared-ddr3)
+        base_name=nexttang_console138k_next_ddr3
+        pins_base=console138k_zxnext_ddr3
+        timing_base=console138k_next_ddr3
+        synthesis_constraints=console138k_next.gsc
+        attempts=(1:1 2:2 2:1 3:1)
+        ddr3=1
+        shared_machine=1
         ;;
     *)
         printf 'console138k zxnext build: profile not implemented: %s\n' "$profile" >&2
         exit 2
         ;;
 esac
+if ((ddr3)) && [[ "$vendor_source" != /* || ! -d "$vendor_source" ]]; then
+    printf 'console138k zxnext build: %s requires --vendor-source ABSOLUTE_DIRECTORY\n' "$profile" >&2
+    exit 2
+fi
 
 core_files=(
     rtl/audio/audio_mixer.vhd rtl/audio/i2s.vhd rtl/audio/i2s/i2s_receive.vhd
@@ -113,8 +136,8 @@ source_files=(
     "$repo_root/rtl/cpu/t80n.vhd"
     "$repo_root/rtl/cpu/t80na.vhd"
     "$repo_root/rtl/cpu/nexttang_t80na_variants.vhd"
-    "$repo_root/rtl/cpu/nexttang_zxnext_spec256_lanes.vhd"
 )
+((shared_machine)) || source_files+=("$repo_root/rtl/cpu/nexttang_zxnext_spec256_lanes.vhd")
 for core_file in "${core_files[@]}"; do
     source_files+=("$repo_root/$core_file")
 done
@@ -151,7 +174,7 @@ source_files+=(
     "$repo_root/rtl/debug/nexttang_breakpoints.vhd"
     "$repo_root/rtl/platform/nexttang_next_machine.v"
 )
-if [[ "$profile" == diagnostic-ddr3 ]]; then
+if ((ddr3)); then
     source_files+=(
         "$repo_root/rtl/memory/nexttang_cpu_memory_service.v"
         "$repo_root/rtl/memory/nexttang_memory_cdc_bridge.v"
@@ -164,11 +187,15 @@ if [[ "$profile" == diagnostic-ddr3 ]]; then
         "$repo_root/rtl/memory/nexttang_gowin_ddr3_ui_adapter.v"
         "$repo_root/rtl/memory/nexttang_ddr3_ui_arbiter.v"
         "$repo_root/rtl/video/nexttang_ddr3_frame_store.v"
+    )
+    ((shared_machine)) || source_files+=(
         "$repo_root/rtl/video/nexttang_spec256_overlay.v"
         "$repo_root/rtl/video/nexttang_spec256_background_rules.v"
         "$repo_root/rtl/video/nexttang_spec256_background_store.v"
         "$repo_root/rtl/memory/nexttang_spec256_plane_cache.v"
         "$repo_root/rtl/input/nexttang_spec256_uart_loader.v"
+    )
+    source_files+=(
         "$repo_root/boards/console138k/nexttang_console138k_ddr3_pll.v"
         "$vendor_source/ddr3_memory_interface/ddr3_memory_interface.v"
         "$vendor_source/gowin_pll/gowin_pll.v"
@@ -181,20 +208,34 @@ if [[ "$profile" == diagnostic-ddr3 ]]; then
         "$repo_root/rtl/input/nexttang_keyboard_matrix.v"
         "$repo_root/boards/console138k/nexttang_console138k_usb_pll.v"
     )
+    # The Next's own keyboard path (USB reports become key events, and the
+    # core's keymap turns them into the matrix). The shell names these inside
+    # a generate block that its NEXT_KEYMAP 0 leaves out, so they are listed
+    # but not built into the image: the USB keyboards use the 40-key matrix
+    # above, as in `diagnostic-ddr3`.
+    ((shared_machine)) && source_files+=(
+        "$repo_root/rtl/input/nexttang_usb_report_events.v"
+        "$repo_root/rtl/input/nexttang_usb_next_keyboard.v"
+        "$repo_root/rtl/input/keymaps.vhd"
+        "$repo_root/rtl/input/membrane.vhd"
+    )
 fi
 # The DDR3 wrapper textually includes the shared top, so both are build inputs
 # even though Gowin receives only the wrapper.
 included_files=()
-if [[ "$profile" == diagnostic-ddr3 ]]; then
+if ((shared_machine)); then
+    source_files+=("$repo_root/boards/console138k/nexttang_console138k_next_ddr3.v")
+    included_files+=("$repo_root/boards/console138k/nexttang_console138k_next.v")
+elif ((ddr3)); then
     source_files+=("$repo_root/boards/console138k/nexttang_console138k_zxnext_ddr3.v")
     included_files+=("$repo_root/boards/console138k/nexttang_console138k_zxnext.v")
 else
     source_files+=("$repo_root/boards/console138k/nexttang_console138k_zxnext.v")
 fi
 source_files+=(
-    "$repo_root/boards/console138k/$constraints_base.cst"
-    "$repo_root/boards/console138k/$constraints_base.sdc"
-    "$repo_root/boards/console138k/console138k_zxnext.gsc"
+    "$repo_root/boards/console138k/$pins_base.cst"
+    "$repo_root/boards/console138k/$timing_base.sdc"
+    "$repo_root/boards/console138k/$synthesis_constraints"
 )
 
 if ((print_sources)); then
@@ -210,7 +251,7 @@ fi
 # The PLL counts a phase in VCO periods and the SDC states it in nanoseconds;
 # nothing else ties the two together, and they drifted apart once already.
 python3 "$repo_root/scripts/check_pll_phase.py" \
-    "$repo_root/boards/console138k/$constraints_base.sdc" \
+    "$repo_root/boards/console138k/$timing_base.sdc" \
     "$repo_root/boards/console138k/nexttang_console138k_machine_pll.v" || exit 1
 if [[ "$output_dir" != /* ]]; then
     printf '%s\n' 'console138k zxnext build: --output must be an absolute path' >&2
@@ -237,7 +278,7 @@ for source_file in "${source_files[@]}" "${included_files[@]}"; do
 done
 
 # The USB microcode ROM is read by relative name from the build directory.
-if [[ "$profile" == diagnostic-ddr3 ]]; then
+if ((ddr3)); then
     cp "$repo_root/rtl/input/usb_hid_host_rom.mem" "$output_dir/usb_hid_host_rom.mem"
     included_files+=("$repo_root/rtl/input/usb_hid_host_rom.mem")
 fi

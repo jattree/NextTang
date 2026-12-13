@@ -9,6 +9,7 @@
 #
 #   console138k diagnostic        built
 #   console138k diagnostic-ddr3   built, needs --vendor-source
+#   console138k shared-ddr3       built, needs --vendor-source (the shared machine)
 #   nano20k     skeleton          PLANNED: sources listed and elaborated only
 #   console60k  -                 PLANNED: no shell yet (build-only target)
 #
@@ -51,6 +52,7 @@ done
 rows=(
     "console138k diagnostic build"
     "console138k diagnostic-ddr3 build"
+    "console138k shared-ddr3 build"
     "nano20k skeleton planned-elaborate"
     "console60k - planned"
 )

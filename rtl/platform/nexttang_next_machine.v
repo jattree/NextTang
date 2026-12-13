@@ -851,6 +851,14 @@ module nexttang_next_machine #(
             divider_phase <= divider_phase | (clock_14 ? 4'b1000 : 4'b0100);
     end
 
+    // The live wait and contention lines reach the status line from
+    // registers, a cycle old, which is as good in a report. Unregistered they
+    // put the CPU's decoder and the board's memory path into one timed path
+    // with the status message (the Console 138K's own top cut it the same
+    // way). cpu_wait_previous, above, is already that sample of cpu_wait.
+    reg cpu_contend_sampled = 1'b0;
+    always @(posedge clock_28) cpu_contend_sampled <= cpu_contend;
+
     // With STATUS_LINE 0 the status UART's inputs are constant and its output
     // is unused, so synthesis removes it with the counters that feed it; it
     // stays instantiated because the boards' SDCs name its registers.
@@ -869,7 +877,7 @@ module nexttang_next_machine #(
             8'h00, wait_cycles_reported,
             last_io_write_data, sd_byte_count,
             sd_checksum,
-            cpu_wait, cpu_contend, 2'b00, double_interrupts, cpu_enable_count
+            cpu_wait_previous, cpu_contend_sampled, 2'b00, double_interrupts, cpu_enable_count
         }),
         .transmit(status_line_transmit)
     );
