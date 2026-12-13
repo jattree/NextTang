@@ -2,8 +2,8 @@
 # one physical line.
 
 create_clock -name sys_clk -period 20.000 [get_ports {sys_clk}]
-create_clock -name serial_clock -period 2.6891 [get_nets {serial_clock}]
-create_clock -name pixel_clock -period 13.4454 [get_pins {video_pll/pll/CLKOUT1}]
+create_clock -name serial_clock -period 2.6667 [get_nets {serial_clock}]
+create_clock -name pixel_clock -period 13.3333 [get_pins {video_pll/pll/CLKOUT1}]
 
 # The machine PLL emits these from one VCO, so they are phase related. Declaring
 # them as three independent clocks leaves the tool guessing at their alignment,

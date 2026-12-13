@@ -2,8 +2,8 @@
 # one physical line.
 
 create_clock -name sys_clk -period 20.000 [get_ports {sys_clk}]
-create_clock -name serial_clock -period 2.6891 [get_nets {serial_clock}]
-create_clock -name pixel_clock -period 13.4454 [get_pins {video_pll/pll/CLKOUT1}]
+create_clock -name serial_clock -period 2.6667 [get_nets {serial_clock}]
+create_clock -name pixel_clock -period 13.3333 [get_pins {video_pll/pll/CLKOUT1}]
 # 14 and 7 divide from 28 in fabric and 3.5 divides from 7. Declaring them as
 # independent clocks hid a hold violation inside the ULA on its own 7 to 14 MHz
 # paths, because the tool could not know how they line up.

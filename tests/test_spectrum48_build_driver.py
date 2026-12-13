@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -476,6 +477,18 @@ class Spectrum48BuildDriverTests(unittest.TestCase):
         self.assertIn("usb_hid_host_dual_rom.v", source)
         self.assertIn("NEXTTANG_SPECTRUM48_USE_TAPE", wrapper)
         self.assertIn("NEXTTANG_SPECTRUM48_USB_KEYBOARD", wrapper)
+
+    def test_all_classic_constraints_match_the_video_pll(self) -> None:
+        # All profiles share the 1125 MHz VCO and its /3 and /15 outputs.
+        names = set(re.findall(r'timing_constraints="[^"]*/(\w+\.sdc)"', BUILD_DRIVER.read_text()))
+        self.assertTrue(names)
+        for name in sorted(names):
+            with self.subTest(constraints=name):
+                sdc = (BUILD_DRIVER.parent / name).read_text()
+                for clock, mhz in (("serial_clock", 375), ("pixel_clock", 75)):
+                    periods = re.findall(rf"^create_clock -name {clock} -period ([\d.]+)", sdc, re.M)
+                    self.assertEqual(len(periods), 1, clock)
+                    self.assertAlmostEqual(float(periods[0]), 1000 / mhz, places=4)
 
     def test_driver_pins_exact_console_device_and_checks_timing(self) -> None:
         source = BUILD_DRIVER.read_text(encoding="utf-8")
