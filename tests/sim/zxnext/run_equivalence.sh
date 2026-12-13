@@ -19,15 +19,24 @@
 # Usage: tests/sim/zxnext/run_equivalence.sh [ORIGINAL_REV] [CYCLES]
 # The historical baseline 2f7feee predates the current core's port map.
 # Pass HEAD to compare the two clock modes of the current revision.
+# Pass --elaborate-only to check the current tree in temporary libraries.
 set -euo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
-original_rev=${1:-2f7feee}
+check_only=0
+if [[ ${1:-} == --elaborate-only ]]; then
+    check_only=1
+    out=$(mktemp -d)
+    trap 'rm -r -- "$out"' EXIT
+    original_rev=HEAD
+else
+    out="$repo_root/build/sim/equivalence"
+    original_rev=${1:-2f7feee}
+fi
 # An unknown revision would otherwise fall back to the local tree for
 # every single source and silently compare the tree with itself.
 original_rev=$(git -C "$repo_root" rev-parse --verify --end-of-options "$original_rev^{commit}")
 cycles=${2:-4500000}
-out="$repo_root/build/sim/equivalence"
 flags=(--std=08 -frelaxed -fsynopsys)
 
 command -v ghdl >/dev/null || { echo "run_equivalence: ghdl is not installed" >&2; exit 2; }
@@ -70,6 +79,10 @@ ghdl -m "${flags[@]}" --workdir="$out/original" tb_zxnext_trace >/dev/null
 ghdl -i "${flags[@]}" --workdir="$out/patched" "$out/bootrom.vhd" "${core_sources[@]}" \
     "${sim_sources[@]}" "$repo_root/tests/sim/zxnext/tb_zxnext_trace.vhd"
 ghdl -m "${flags[@]}" --workdir="$out/patched" tb_zxnext_trace >/dev/null
+
+if (( check_only )); then
+    exit 0
+fi
 
 run() {
     local library=$1 mode=$2 trace=$3
