@@ -104,3 +104,19 @@ the left joystick and preserve Companion input when enabled.
 attribute memories into distributed RAM. This trades logic for BSRAM without
 changing the imported sprite HDL. Check the generated GSC, resource report,
 timing and sprite behaviour again after any change to the upstream hierarchy.
+
+## v3921 Pico shield trial
+
+The [experimental branch at `3b85eee`](https://github.com/jattree/NextTang/tree/3b85eee5758c87b10511c6931b2f6db62803efa7)
+targets the original MiSTeryShield 20K RPi Pico. Only that branch has the
+following options. Its Pico hosts USB devices and drives the SPI bus.
+
+| Option | Purpose |
+| --- | --- |
+| `--pico-shield 1` | Input-only comparison |
+| `--pico-shield 2` | Input plus Companion port 0 to UART0 and network time |
+
+Both variants met internal timing with Gowin 1.9.12.03. Physical operation
+and external SPI timing remain unverified. The v3923 test 1 recipe above
+drives two lines the Pico also drives. [Keep test 1 off the shield](nano20k-install.md),
+including at power-up and when falling back to flash.

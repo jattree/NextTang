@@ -1,13 +1,12 @@
 # NextTang SD card layout
 
 NextTang preserves the official System/Next games hierarchy so one FAT32 card
-can remain useful in both environments. The common NextTang Loader will search:
+can remain useful in both environments. The standalone loaders search these folders.
 
 ```text
 /games/Classic48/    48K .tap and supported .tzx files
 /games/Classic128/   128K .tap and supported .tzx files
 /games/Spec256/      NextTang Spec256 packs
-/games/Next/         self-contained .NEX files (future Next core)
 ```
 
 Checksum-valid VFAT long filenames are part of the loader contract. The first
@@ -46,8 +45,13 @@ Spellbound into multi-room gameplay across its local-SRAM/DDR3 bank split; a
 Three Weeks in Paradise turbo-loader remains incompatible. A timing-clean
 local-memory Spec256 image has cataloged `/games/Spec256`, streamed and accepted
 one exact Jetpac pack and reached enhanced gameplay. These are bounded hardware
-results; TAP, other games, the combined Spec256/DDR3 profile and broad card/file
-compatibility remain unverified.
+results. The combined Spec256/DDR3 profile and broader card compatibility
+remain unverified.
+
+On 13 December 2026, two Console 138K diagnostic builds based on `dc6519f`
+used System/Next ROMs and injected key presses. The 48K and 128K Sanxion
+TAP files both reached gameplay screens. The 128K load took about 13 minutes.
+Physical key input and audio still need checking on these builds.
 
 On 13 December 2026 the Console 138K System/Next ROM variants at
 `95148d0` reached all three menus from an existing card. Separate temporary

@@ -45,23 +45,36 @@ board, within the stated limits.
 | Feature | Board | Level | Notes |
 | --- | --- | --- | --- |
 | Next core, official 3.02.03 | Console 138K | Hardware | NextZXOS 2.09 boots from the card (10 of 10 repeat boots); 28, 14, 7 and 3.5 MHz; Next games at full speed; 48K and 128K games from tape files; 50 or 60 Hz HDMI; USB keyboard and joystick |
-| Next core, official 3.02.05 | Console 138K | Hardware | Image of 2026-12-11 (`main` with the Tang Nano 20K work merged, profile `diagnostic-ddr3`): NextZXOS v2.10 from the SD card; 19 of 19 on the board's feature pass (boot, LoRes, Layer 2, tilemap, NextBASIC, sprite, ULA+, ULANext, line interrupt, zxnDMA, CTC, Kempston joystick, beeper, three AY chips, DAC, Multiface NMI menu) in the second of two runs on 2026-12-12, the first failing one check on the fault named next; a USB keyboard types in NextBASIC; written to the board's flash and restarted from it. Known fault: about 1 debugger memory read in 50, straight after a program has run, returns a wrong value and a second read is right; cause not found. With the debugger off the merged core matches 3.02.03 cycle for cycle over 2,000,000 cycles in simulation. Broad game testing was done on 3.02.03 |
+| Next core, official 3.02.05 | Console 138K | Hardware | Image of 2026-12-11 (`main` with the Tang Nano 20K work merged, profile `diagnostic-ddr3`): NextZXOS v2.10 from the SD card; 19 of 19 on the board's feature pass (boot, LoRes, Layer 2, tilemap, NextBASIC, sprite, ULA+, ULANext, line interrupt, zxnDMA, CTC, Kempston joystick, beeper, three AY chips, DAC, Multiface NMI menu) in the second of two runs on 2026-12-12, the first failing one check on the fault named next; a USB keyboard types in NextBASIC; written to the board's flash and restarted from it. The host now [checks for repeated serial replies](docs/debugger.md#limits) before the first command on a newly opened port. With the debugger off the merged core matches 3.02.03 cycle for cycle over 2,000,000 cycles in simulation. Broad game testing was done on 3.02.03 |
 | Spec256 inside the Next core | Console 138K | Hardware (on 3.02.03) | One `.256` per game, started from the NextZXOS browser by the `.SPEC256` dot command. In a recorded survey all 38 conversions tried loaded, showed colour and reached gameplay; that is a gameplay survey, not full-game compatibility |
 | Pi debug interface and host debugger | Console 138K | Hardware | Over the debug UART: pause, registers, memory, single steps and breakpoints on jump, call, return and relative-jump targets, optionally page-qualified; 17 of 19 checks in dezogif_ng's DZRP conformance subset (the two sprite commands are not reachable). DeZog itself in VS Code not yet tried |
 | Combined 3.02.05 + Spec256 + debugger | Console 138K | Hardware for the Next side; build for Spec256 | This tree; the image in the 3.02.05 row above is built from it. The debugger's pause, registers, memory, single step and NextREG access were used on that image on the board. Spec256 games have not been rerun on this combination |
 | Pi 5 over PCIe | Console 138K + Pi 5 | Hardware (test design) | 5 GT/s x1 link up at boot with no steps on the Pi, including from flash (a cold start of both boards linked once with the same fix); the Pi reads and writes FPGA memory, and the Tang writes into the Pi's RAM at 475 MB/s with every byte checked. A Gen3 build links at 8 GT/s and writes at 935 MB/s with the Pi at its unofficial Gen3 setting; 5 GT/s stays the default. The Next core over PCIe is not built yet. See [boards/console138k/pcie-pi5](boards/console138k/pcie-pi5/) |
 | Next core | Tang Nano 20K (v3923) + Pi Zero W | Hardware | Official core 3.02.05 with HDMI picture and sound, NextZXOS from the SD card (System/Next 26.11, NextZXOS v2.10, firmware 1.45), and a USB keyboard, mouse and SNES-style pad through a USB hub and the onboard BL616 ([how to connect them](docs/nano20k-bl616-firmware.md#connecting-a-keyboard-mouse-and-pad)). Image of 2026-12-11 (commit `785eb13`): 20 of 20 on the feature pass (boot, sprites, tilemap, LoRes, Layer 2, ULA+, DMA, CTC, joystick, mouse, beeper, three AY chips, DAC, Multiface). The Pi Zero W's I2S audio comes out of the HDMI on the matching channels (checked on an image of the same day, commit `8bc2187`). Verified on November's images and still built in: the Pi as the debug interface over SPI (clean up to 3 MHz), the Pi as a Next accelerator over UART 1 with the official AlpineNext image (`.p3`, `.ximg`, `nextspi`), and RZX recording with rewind checkpoints kept on the board. Main memory is the board's SDRAM: code there ran at full speed up to 7 MHz, 94 to 98% at 14 MHz and 72 to 84% at 28 MHz ([measurements](docs/nano20k-cpu-timing.md), November). A real-time clock interface is built in but not verified. The image uses 97% of the GW2AR-18's logic blocks |
-| Next core on the shared machine | Console 138K | Hardware | Profile `shared-ddr3`: the Console 138K built on [`rtl/platform/nexttang_next_machine.v`](rtl/platform/nexttang_next_machine.v), the board-independent machine the Tang Nano 20K uses, with official core 3.02.05 and the debugger and without Spec256. Image of 2026-12-12 (commit `e56e7f4`) on the one reference board: 20 of 20 on the feature pass (the list in the row above) loaded into SRAM and again started from flash; 8 of 8 restarts from flash reached NextZXOS (reconfigured over JTAG, not a power-off start); NextZXOS came back after a soft and a hard reset, each made with the debug UART's function-key command (F4, F1) and with the debugger; 50/60 Hz switched both ways (F3 the same way). A 30-minute memory soak at 28 MHz, started from flash, made 238 passes over 8K pages 32 to 221 with a zxnDMA copy in each: 0 errors. Keys, joystick and mouse were driven from the debug UART: on a USB keyboard one key press has been tried, and no USB pad and no game. In the reference board's flash since 2026-12-12. The Spec256 build (`diagnostic-ddr3`) is unchanged |
-| Next core | Console 60K | Planned | Build-only until a board is available. No build yet |
-| Official core 3.03.00 (System/Next 26.11) | — | Planned | Released as a binary only; its VHDL is not yet public. NextTang will follow when it is |
+| Next core on the shared machine | Console 138K | Hardware | Profile `shared-ddr3`: the Console 138K built on [`rtl/platform/nexttang_next_machine.v`](rtl/platform/nexttang_next_machine.v), the board-independent machine the Tang Nano 20K uses, with official core 3.02.05 and the debugger and without Spec256. Image of 2026-12-12 (commit `e56e7f4`) on the one reference board: 20 of 20 on the feature pass (the list in the row above) loaded into SRAM and again started from flash; 8 of 8 restarts from flash reached NextZXOS (reconfigured over JTAG, not a power-off start); NextZXOS came back after a soft and a hard reset, each made with the debug UART's function-key command (F4, F1) and with the debugger; 50/60 Hz switched both ways (F3 the same way). A 30-minute memory soak at 28 MHz, started from flash, made 238 passes over 8K pages 32 to 221 with a zxnDMA copy in each: 0 errors. Keys, joystick and mouse were driven from the debug UART: on a USB keyboard one key press has been tried, and no USB pad and no game. In the reference board's flash since 2026-12-12. Use `diagnostic-ddr3` for Spec256 |
+| Rewind checkpoints | Console 138K | Hardware (limited) | The separate [`rewind-ddr3` experiment](docs/replay-and-rewind.md#console-138k-checkpoint-experiment) restored six memory regions and the accumulator in two fixed memory maps. Full game replay remains open. |
+| Next core | Console 60K | Planned | Board evaluation follows the 3.03.03 work. No NextTang build yet. |
+| Official core 3.03.03 | Console 138K first | Planned | [Track the source upgrade](https://github.com/jattree/NextTang/issues/8). The current source base is 3.02.05. |
 
 ### Try it on a Tang Nano 20K
 
-There is a ready-made test core for the **v3923** board:
-[download](https://github.com/jattree/NextTang/releases/tag/nano20k-test-1), then follow
+> [!WARNING]
+> Keep the original MiSTeryShield 20K RPi Pico disconnected from Nano test 1.
+> The Pico and FPGA both drive pins 54 and 56. This also applies at power-up
+> if test 1 is in flash, even when you plan to load another image into SRAM.
+
+The ready-made test core targets **v3923** only.
+[Download test 1](https://github.com/jattree/NextTang/releases/tag/nano20k-test-1), then follow
 [the install guide](docs/nano20k-install.md). To make the same file from source, see
 [the build guide](docs/nano20k-build.md). To add a Pi Zero W, see
 [the wiring](docs/nano20k-install.md#adding-a-pi-zero-w).
+
+**v3921** has one contributor report of stable HDMI and boot. The exact
+image and USB input path are unconfirmed. The [original Pico shield trial](https://github.com/jattree/NextTang/tree/3b85eee5758c87b10511c6931b2f6db62803efa7)
+uses a separate build for the original MiSTeryShield 20K RPi Pico.
+Both variants met internal timing. Simulations exercised input and the UART
+bridge. Input and Wi-Fi still need testing on the shield. See the
+[v3921 build options](docs/nano20k-build.md#v3921-pico-shield-trial).
 
 ### The Next core
 
@@ -73,7 +86,7 @@ three-way merge of every official file against the version last taken, so
 NextTang's own changes inside official files stay small and are marked
 `NextTang`. The current base is 3.02.05 (official branch `30205`).
 
-Its 2 MB main memory lives in DDR3 behind a 16 KiB CPU line cache, its CPU
+On the Console 138K, the 2 MB main memory lives in DDR3 behind a 16 KiB CPU line cache, its CPU
 runs on the 28 MHz machine clock with speed and contention enables, the HDMI
 frame store is in DDR3, and Layer 2 is mirrored into block RAM for banks 8 to
 31. The official System/Next boot loader, built from its GPL source, loads
@@ -144,10 +157,14 @@ the Next core or the debugger over PCIe.
 
 ### Standalone platform profiles
 
-Before the Next core, NextTang verified its platform in standalone 48K, 128K
-and Spec256 profiles, which remain in [`boards/console138k/`](boards/console138k/).
-The 48K profile boots a user-supplied ROM through the T80 and the standard
-upstream ULA with its upper 32 KiB in DDR3, and loads TZX images through the
+The [Console 138K driver](boards/console138k/build_spectrum48.sh) builds
+`48k-loader`, `128k-loader` and `spec256-loader` as separate FPGA images.
+Each needs your own ROMs on the SD card. The [card guide](docs/sd-card-layout.md)
+covers the default layout and the `--system-next-roms` option. These are
+development builds. Standalone Nano 20K versions are planned.
+
+In earlier Console tests, the 48K profile booted a user-supplied ROM through the T80 and the standard
+upstream ULA with its upper 32 KiB in DDR3, and loaded TZX images through the
 ROM's tape path. The 128K profile has booted the 128 menu and loaded
 Spellbound from the SD card. The standalone Spec256 runtime played Jetpac,
 Chuckie Egg and others in colour from private game packs. Three Weeks in
@@ -222,7 +239,7 @@ cooperation or code sharing is welcome where technically and legally possible.
 | Target | Intended role | Status |
 | --- | --- | --- |
 | Tang Console 138K with a Raspberry Pi 5 | Flagship: the full core, deepest debugging, the Pi 5 as host over PCIe | `GW5AST-LV138PG484AC1/I0` on the 30354 1 GB SOM. The Next core, Spec256 and the debugger are hardware-verified as recorded above; the Pi 5 PCIe link is hardware-verified with a test design only |
-| Tang Console 60K | Shared-source release target | Planned. Build-only until a board is available; no build yet |
+| Tang Console 60K | Shared-source release target | Evaluation planned after the 3.03.03 work |
 | Tang Nano 20K | Parallel development target, with Pi0 support through the official Pi debug interface | `GW2AR-LV18QN88C8/I7`, board v3923. Hardware-verified as recorded above. Board revisions v3921 and v3923 differ and must be named with any result |
 
 All targets will use the same core and debugger protocol. Features
@@ -310,6 +327,11 @@ make check
 make show-config
 make TOOLCHAIN=vendor TARGET=console138k PROFILE=release synth
 ```
+
+With Verilator installed, [HDL lint](docs/toolchain.md) checks 22 classic
+profiles and five Next profiles, including the 138K rewind experiment.
+`make check` also elaborates the clock and Spec256 trace benches. Run the
+simulations separately to compare traces.
 
 The Next core with its main memory in DDR3 needs Sipeed's generated DDR3
 controller and PLL sources, which carry no redistribution grant, and a boot

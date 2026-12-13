@@ -4,9 +4,15 @@ This puts the ZX Spectrum Next core on a Tang Nano 20K from a ready-made file:
 [`nexttang-nano20k-v3923-test1.fs`](https://github.com/jattree/NextTang/releases/tag/nano20k-test-1). To build
 that file yourself, see [Build the Nano 20K core](nano20k-build.md).
 
-This is a test release. It has been run on one board, a **v3923**. The version is printed on
-the board. A **v3921** has not been tried, and its USB chip is wired differently, so do not
-expect the USB keyboard to work there.
+Check the revision printed on your board. This guide covers **v3923** only.
+One **v3921** owner reported stable HDMI and boot. The exact image and USB
+input path are unconfirmed. See [v3921 trial status](../README.md#try-it-on-a-tang-nano-20k).
+
+> [!WARNING]
+> Disconnect the original MiSTeryShield 20K RPi Pico before powering on
+> a Nano with test 1 in flash. The Pico drives SPI clock and chip select on
+> pins 54 and 56, which test 1 drives as audio outputs. Loading another
+> image into SRAM after power-up cannot prevent that conflict at boot.
 
 ## What you need
 
