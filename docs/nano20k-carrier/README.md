@@ -22,9 +22,30 @@ For the existing board, use the [Nano install guide](../nano20k-install.md).
 
 Reserve a footprint and all nine signals plus ground for the Zero W on every
 carrier. The Pico cannot run AlpineNext. The [existing Zero W wiring](../nano20k-install.md#adding-a-pi-zero-w)
-is the starting point for the accelerator. The [MiSTeryShield dual DB9 board](https://github.com/MiSTle-Dev/Boards/tree/main/misteryshield20k_rpipico_dual_db9)
-inspired the form factor. Its pin use conflicts with the Zero W, so this
-design needs its own layout.
+is the starting point for the accelerator.
+
+## Why an existing Pico shield needs a different image
+
+**Keep the MiSTeryShield Pico disconnected from Nano test 1, including
+flash fallback.** There is a risk of two outputs driving the same wire.
+The [original Pico layout](https://github.com/MiSTle-Dev/Boards/blob/28edc8dd266e217504998f13fa1f5aa26c17aaf6/misteryshield20k_rpipico/MiSTeryShield20kRPiPicoUSB.kicad_pcb)
+and the [dual DB9 layout](https://github.com/MiSTle-Dev/Boards/blob/28edc8dd266e217504998f13fa1f5aa26c17aaf6/misteryshield20k_rpipico_dual_db9/misteryshield20k_rpipico_dual_db9.kicad_pcb)
+route the Pico's SPI bus through J7. Compare the
+[test 1 pin assignments](https://github.com/jattree/NextTang/blob/785eb13ac697101a7d8975772523d9dc11c8155a/boards/nano20k/nano20k_v3923.cst)
+and [output drivers](https://github.com/jattree/NextTang/blob/785eb13ac697101a7d8975772523d9dc11c8155a/boards/nano20k/nexttang_nano20k_zxnext.v#L917-L925).
+
+| Shield J7 | FPGA pin | Pico shield function | NextTang test 1 |
+| --- | --- | --- | --- |
+| 5 | 42 | MISO | Pi I²S input |
+| 6 | 41 | MOSI | Unassigned |
+| 7 | 56 | Pico drives chip select | FPGA drives amplifier bit clock |
+| 8 | 54 | Pico drives SPI clock | FPGA drives amplifier data |
+| 9 | 51 | IRQ | Amplifier enable |
+
+The shield uses the Pico as the SPI master. The proposed carrier instead
+connects the Pico as a USB device to the onboard BL616. A shield-specific
+experiment would need its own pin audit, including joystick lines, and a
+separate FPGA image. Check the exact PCB revision before any trial.
 
 ## How the 34 signals fit
 

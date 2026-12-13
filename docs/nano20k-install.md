@@ -55,6 +55,10 @@ route has not been tested by this project.
 
 ## 3. Check the USB chip
 
+Keep external MiSTeryShield Pico boards disconnected from this image.
+Their SPI signals [conflict with Nano audio outputs](nano20k-carrier/README.md#why-an-existing-pico-shield-needs-a-different-image).
+The instructions below use the onboard USB chip.
+
 The USB keyboard goes through a second chip, the BL616, which must run
 [FPGA-Companion](https://github.com/MiSTle-Dev/FPGA-Companion). If a keyboard already works
 with NanoMig, MiSTeryNano or NextNano on this board, it is there.
