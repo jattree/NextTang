@@ -93,6 +93,12 @@ class Spec256KeyboardBridgeTests(unittest.TestCase):
             [key_frame("A", True), key_frame("A", False), b"J\x00"],
         )
 
+    def test_live_opposing_arrows_can_overlap_during_a_direction_change(self) -> None:
+        self.assertEqual(
+            self.run_events([(106, 1), (105, 1), (106, 0)]),
+            [b"J\x01", b"J\x03", b"J\x02", b"J\x00"],
+        )
+
     def test_autodetect_skips_usb_consumer_control_pseudo_keyboard(self) -> None:
         devices = """\
 I: Bus=0003 Vendor=046d Product=085e Version=0111

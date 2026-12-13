@@ -131,22 +131,28 @@ def z80_model(data: bytes) -> str:
     return "other"
 
 
-def _z80_registers(data: bytes) -> dict[str, int]:
+def _z80_header(data: bytes) -> tuple[dict[str, int], int, int | None]:
+    """Registers, flags and extended header length (absent in version 1)."""
+    if len(data) < 30:
+        raise ValueError("not a .z80 snapshot")
     (a, f, bc, hl, pc, sp, i, r, flags, de, bc_, de_, hl_, a_, f_, iy, ix,
      iff1, iff2, mode) = struct.unpack("<BBHHHHBBBHHHHBBHHBBB", data[:30])
     if flags == 0xFF:
         flags = 1
+    extra = None
     if pc == 0:
+        extra = struct.unpack_from("<H", data, 30)[0]
         pc = struct.unpack_from("<H", data, 32)[0]
-    return {"AF": a << 8 | f, "BC": bc, "DE": de, "HL": hl, "AF'": a_ << 8 | f_, "BC'": bc_,
+    regs = {"AF": a << 8 | f, "BC": bc, "DE": de, "HL": hl, "AF'": a_ << 8 | f_, "BC'": bc_,
             "DE'": de_, "HL'": hl_, "IX": ix, "IY": iy, "SP": sp, "PC": pc, "I": i,
             "R": r & 0x7F | (flags & 1) << 7, "IFF1": 1 if iff1 else 0, "IFF2": 1 if iff2 else 0,
             "IM": mode & 3}
+    return regs, flags, extra
 
 
-def _z80_pages(data: bytes) -> dict[int, bytes]:
+def _z80_pages(data: bytes, extra: int) -> dict[int, bytes]:
     pages: dict[int, bytes] = {}
-    at = 32 + struct.unpack_from("<H", data, 30)[0]
+    at = 32 + extra
     while at + 3 <= len(data):
         size, page = struct.unpack_from("<HB", data, at)
         at += 3
@@ -164,11 +170,13 @@ def parse_z80_128(data: bytes) -> Snapshot128:
     model = z80_model(data)
     if model not in ROM_FILES:
         raise ValueError(f"the .z80 is not for a 128K, +2, +2A or +3 Spectrum ({model})")
-    pages = _z80_pages(data)
+    regs, _, extra = _z80_header(data)
+    assert extra is not None   # version 1 is always 48K
+    pages = _z80_pages(data, extra)
     if any(len(pages.get(n + 3, b"")) != 0x4000 for n in range(8)):
         raise ValueError("the .z80 lacks one of the eight RAM banks")
-    port_1ffd = data[86] if model == "plus3" and struct.unpack_from("<H", data, 30)[0] >= 55 else 0
-    return Snapshot128(model, _z80_registers(data), [pages[n + 3] for n in range(8)], data[35],
+    port_1ffd = data[86] if model == "plus3" and extra >= 55 else 0
+    return Snapshot128(model, regs, [pages[n + 3] for n in range(8)], data[35],
                        bytes(data[39:55]), data[38] & 0x0F, port_1ffd)
 
 
@@ -216,41 +224,19 @@ def _szx_registers(body: bytes) -> dict[str, int]:
 
 def parse_z80(data: bytes) -> tuple[dict[str, int], bytes]:
     """Registers and the 48K of RAM from a 48K .z80, versions 1 to 3."""
-    if len(data) < 30:
-        raise ValueError("not a .z80 snapshot")
-    (a, f, bc, hl, pc, sp, i, r, flags, de, bc_, de_, hl_, a_, f_, iy, ix,
-     iff1, iff2, mode) = struct.unpack("<BBHHHHBBBHHHHBBHHBBB", data[:30])
-    if flags == 0xFF:
-        flags = 1
-    if pc != 0:                                   # version 1
+    regs, flags, extra = _z80_header(data)
+    if extra is None:                             # version 1
         body = data[30:]
         ram = _z80_unpack(body) if flags & 0x20 else body
     else:                                         # versions 2 and 3
-        extra = struct.unpack_from("<H", data, 30)[0]
-        pc = struct.unpack_from("<H", data, 32)[0]
-        hardware = data[34]
-        if hardware not in ((0, 1) if extra == 23 else (0, 1, 3)) or (len(data) > 37 and data[37] & 0x80):
-            raise ValueError(f"the .z80 is not for a 48K Spectrum (hardware {hardware})")
-        pages: dict[int, bytes] = {}
-        at = 32 + extra
-        while at + 3 <= len(data):
-            size, page = struct.unpack_from("<HB", data, at)
-            at += 3
-            if size == 0xFFFF:
-                pages[page] = data[at:at + 0x4000]
-                at += 0x4000
-            else:
-                pages[page] = _z80_unpack(data[at:at + size], 0x4000)
-                at += size
+        if z80_model(data) != "48":
+            raise ValueError(f"the .z80 is not for a 48K Spectrum (hardware {data[34]})")
+        pages = _z80_pages(data, extra)
         if any(len(pages.get(n, b"")) != 0x4000 for n in (8, 4, 5)):
             raise ValueError("the .z80 lacks one of the 48K RAM pages")
         ram = pages[8] + pages[4] + pages[5]
     if len(ram) != 0xC000:
         raise ValueError("the .z80 does not hold 48K of RAM")
-    regs = {"AF": a << 8 | f, "BC": bc, "DE": de, "HL": hl, "AF'": a_ << 8 | f_, "BC'": bc_,
-            "DE'": de_, "HL'": hl_, "IX": ix, "IY": iy, "SP": sp, "PC": pc, "I": i,
-            "R": r & 0x7F | (flags & 1) << 7, "IFF1": 1 if iff1 else 0, "IFF2": 1 if iff2 else 0,
-            "IM": mode & 3}
     return regs, ram
 
 

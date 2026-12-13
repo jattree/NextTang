@@ -146,7 +146,6 @@ class Patch256Test(unittest.TestCase):
     def test_font_lines_redraws_text_on_the_screen(self) -> None:
         game = make_game()
         game[patch256.REGISTERS_AT + 28] = 0x30           # 48K: bank 0 at 0xC000
-        glyphs = 0x9000                                    # bank 2
 
         def glyph(code: int, row: int) -> bytes:
             at = (2 * 16_384 + 0x1000 + code * 8 + row) * 9

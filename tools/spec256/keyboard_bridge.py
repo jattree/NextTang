@@ -28,9 +28,8 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.spec256.gamepack import SPECTRUM_KEY_INDICES
-
-UART_BAUD = 230400
+from tools.spec256.load_gamepack import UART_BAUD, set_raw_serial
+from tools.spec256.send_input import KEMPSTON_BITS, encode_key
 
 # struct input_event: two longs of timestamp, then type, code, value.
 EVENT = struct.Struct("llHHi")
@@ -57,8 +56,6 @@ KEYCODES = {
 # what most games actually want.
 KEMPSTON = {106: "right", 105: "left", 108: "down", 103: "up",
             56: "fire", 100: "fire"}
-KEMPSTON_BITS = {"right": 1 << 0, "left": 1 << 1, "down": 1 << 2,
-                 "up": 1 << 3, "fire": 1 << 4}
 
 
 def _key_names(code: int) -> tuple[str, ...]:
@@ -66,8 +63,16 @@ def _key_names(code: int) -> tuple[str, ...]:
     return mapped if isinstance(mapped, tuple) else (mapped,)
 
 
-def _key_frame(name: str, pressed: bool) -> bytes:
-    return bytes((ord("K"), SPECTRUM_KEY_INDICES[name], int(pressed)))
+def _update_held(counts: dict[str, int], name: str, pressed: bool) -> bool:
+    """Return whether the first press or last release changed a logical key."""
+    if pressed:
+        counts[name] = counts.get(name, 0) + 1
+        return counts[name] == 1
+    counts[name] -= 1
+    if counts[name] == 0:
+        del counts[name]
+        return True
+    return False
 
 
 class InputState:
@@ -86,7 +91,7 @@ class InputState:
 
     def handle(self, code: int, value: int) -> list[bytes]:
         """Apply one evdev key transition and return UART frames to send."""
-        if value == 2 or value not in (0, 1):
+        if value not in (0, 1):
             return []
         pressed = value == 1
         known = code in KEYCODES or code in KEMPSTON
@@ -103,13 +108,7 @@ class InputState:
         frames: list[bytes] = []
         if code in KEMPSTON:
             control = KEMPSTON[code]
-            old_count = self._joystick_references.get(control, 0)
-            new_count = old_count + (1 if pressed else -1)
-            if new_count > 0:
-                self._joystick_references[control] = new_count
-            else:
-                self._joystick_references.pop(control, None)
-            if (old_count == 0) != (new_count == 0):
+            if _update_held(self._joystick_references, control, pressed):
                 bit = KEMPSTON_BITS[control]
                 self.joystick = (self.joystick | bit) if pressed else (
                     self.joystick & ~bit)
@@ -120,23 +119,18 @@ class InputState:
             if not pressed:
                 names = tuple(reversed(names))
             for name in names:
-                old_count = self._key_references.get(name, 0)
-                new_count = old_count + (1 if pressed else -1)
-                if new_count > 0:
-                    self._key_references[name] = new_count
-                else:
-                    self._key_references.pop(name, None)
-                if old_count == 0 and pressed:
+                if not _update_held(self._key_references, name, pressed):
+                    continue
+                if pressed:
                     self._key_order.append(name)
-                    frames.append(_key_frame(name, True))
-                elif new_count == 0 and not pressed:
+                else:
                     self._key_order.remove(name)
-                    frames.append(_key_frame(name, False))
+                frames.append(encode_key(name, pressed=pressed))
         return frames
 
     def release_all(self) -> list[bytes]:
         """Return the machine to neutral even after an interrupted bridge."""
-        frames = [_key_frame(name, False) for name in reversed(self._key_order)]
+        frames = [encode_key(name, pressed=False) for name in reversed(self._key_order)]
         frames.append(bytes((ord("J"), 0)))
         self._pressed_codes.clear()
         self._key_references.clear()
@@ -147,17 +141,7 @@ class InputState:
 
 
 def configure_serial(descriptor: int, baud: int) -> None:
-    speed = getattr(termios, f"B{baud}")
-    attributes = termios.tcgetattr(descriptor)
-    attributes[0] = 0
-    attributes[1] = 0
-    attributes[2] = termios.CS8 | termios.CLOCAL | termios.CREAD
-    attributes[3] = 0
-    attributes[4] = speed
-    attributes[5] = speed
-    attributes[6][termios.VMIN] = 0
-    attributes[6][termios.VTIME] = 1
-    termios.tcsetattr(descriptor, termios.TCSANOW, attributes)
+    set_raw_serial(descriptor, getattr(termios, f"B{baud}"))
 
 
 def find_keyboard(explicit: str | None) -> str:

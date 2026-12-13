@@ -1,6 +1,8 @@
 """Contracts for the private runtime-loadable Spec256 game-pack format."""
 
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -18,6 +20,17 @@ from tools.spec256.hardware import ROM_GFX_SIZE
 
 
 class Spec256GamePackTests(unittest.TestCase):
+    def test_runtime_tools_start_without_pythonpath(self) -> None:
+        tools = Path(__file__).resolve().parents[1] / "tools" / "spec256"
+        for script in ("gamepack.py", "load_gamepack.py", "send_input.py", "keyboard_bridge.py"):
+            with self.subTest(script=script):
+                result = subprocess.run(
+                    [sys.executable, "-I", tools / script, "--help"],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("--help", result.stdout)
+
     def inputs(self, root: Path) -> tuple[Path, Path, Path, Path]:
         snapshot = root / "GAME.sna"
         graphics = root / "GAME.gfx"
