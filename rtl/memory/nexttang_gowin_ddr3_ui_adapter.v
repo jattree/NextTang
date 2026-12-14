@@ -123,7 +123,11 @@ module nexttang_gowin_ddr3_ui_adapter #(
 
     wire table_has_room = POSTED_WRITES == 0 || free_found;
 
-    assign line_ready = state == STATE_IDLE && table_has_room;
+    // Only writes allocate a pending slot. A read still needs a lookup to
+    // forward pending bytes, even when every slot is occupied. Keep idle
+    // ready conservative for clients which wait before driving the request.
+    assign line_ready = state == STATE_IDLE &&
+                        (table_has_room || (line_request && !line_write));
     assign controller_request = state == STATE_WRITE || state == STATE_READ_COMMAND;
     // The exact-C controller only passed hardware readback when command and
     // write data were presented as one paired transaction. Do not let either
