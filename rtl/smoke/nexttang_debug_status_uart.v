@@ -77,7 +77,7 @@ module nexttang_debug_status_uart #(
     endfunction
 
     function [7:0] hex_digit(input [3:0] value);
-        hex_digit = (value < 10) ? ("0" + value) : ("a" + value - 10);
+        hex_digit = (value < 10) ? ("0" + {4'd0, value}) : ("a" + {4'd0, value} - 8'd10);
     endfunction
 
     // The whole line is assembled once, at the moment transmission starts, and
@@ -113,10 +113,16 @@ module nexttang_debug_status_uart #(
     wire [5*9*8-1:0] extra_fields = {field(extra[31:0]), field(extra[63:32]), field(extra[95:64]),
                                      field(extra[127:96]), field(extra[159:128])};
     // The extra fields go between the first value and the line ending.
-    wire [MESSAGE_BYTES*8-1:0] message = EXTRA_VALUE != 0
-        ? {base_message[40*8-1:16], extra_fields[5*9*8-1 -: (EXTRA_VALUE == 0 ? 1 : EXTRA_VALUE) * 9 * 8],
-           base_message[15:0]}
-        : base_message;
+    wire [MESSAGE_BYTES*8-1:0] message;
+    generate
+        if (EXTRA_VALUE == 0) begin : base_only
+            assign message = base_message;
+        end else begin : extended
+            assign message = {base_message[40*8-1:16],
+                              extra_fields[5*9*8-1 -: EXTRA_VALUE*9*8],
+                              base_message[15:0]};
+        end
+    endgenerate
 
     reg [MESSAGE_BYTES*8-1:0] shift_message = 0;
     reg [7:0] bytes_left = 0;
@@ -143,7 +149,7 @@ module nexttang_debug_status_uart #(
                 // produce a half-old, half-new record.
                 shift_message <= message << 8;
                 shifter <= {1'b1, message[MESSAGE_BYTES*8-1 -: 8], 1'b0};
-                bytes_left <= MESSAGE_BYTES - 1;
+                bytes_left <= MESSAGE_BYTES[7:0] - 8'd1;
                 bit_index <= 0;
                 baud_accumulator <= 0;
                 sending <= 1'b1;

@@ -72,8 +72,10 @@ module nexttang_nano20k_zxnext (
     output wire        sd_mosi,
     output wire        sd_cs,
     input  wire        sd_miso,
+`ifndef NEXTTANG_MATRIX
     output wire        sd_dat1,
     output wire        sd_dat2,
+`endif
 
     input  wire        companion_cs_n,
     input  wire        companion_sclk,
@@ -87,7 +89,17 @@ module nexttang_nano20k_zxnext (
     output wire        amp_bclk,
 
     input  wire [1:0]  button,
+`ifdef NEXTTANG_MATRIX
+    input  wire [4:0]  stick_n,
+    output wire [7:0]  matrix_row_n,
+    input  wire [4:0]  matrix_col_n,
+`else
+`ifdef NEXTTANG_DB9
+    input  wire [4:0]  stick_n,
+    output wire        ready_led,
+`else
     output wire [5:0]  led,
+`endif
 
     input  wire        pi_ce0_n,
     output wire        pi_miso,
@@ -100,11 +112,19 @@ module nexttang_nano20k_zxnext (
     input  wire        pi_sclk,
     input  wire        debug_uart_rx,
     output wire        debug_uart_tx,
+`endif
     input  wire        usb_uart_rx,      // BL616 USB serial, FPGA pin 70
     output wire        esp_tx,           // header 71: to an ESP-01's RX (ESP_UART = 2)
     input  wire        esp_rx,           // header 72: from an ESP-01's TX
     output wire        esp_reset_n       // header 48: the ESP-01's RST, low or released
 );
+`ifdef NEXTTANG_MATRIX
+    // These pins are the membrane and DB9 connector in this build.
+    wire pi_ce0_n = 1'b1, pi_mosi = 1'b0, pi_sclk = 1'b0;
+    wire pi_uart_txd = 1'b1, debug_uart_rx = 1'b1;
+    wire pi_i2s_bclk = 1'b0, pi_i2s_lrclk = 1'b0, pi_i2s_data = 1'b0;
+    wire pi_miso, pi_uart_rxd, debug_uart_tx;
+`endif
     // ----------------------------------------------------------------- clocks
     wire memory_clock;      // 84.375 MHz
     wire clock_28;          // 28.125 MHz
@@ -532,11 +552,36 @@ module nexttang_nano20k_zxnext (
         assign usb_columns = 7'h7F;
     end
     endgenerate
+`ifdef NEXTTANG_DB9
+    wire [7:0] scan_rows;
+`ifdef NEXTTANG_MATRIX
+    // Never drive high into another pressed key on the same column.
+    for (genvar row = 0; row < 8; row = row + 1)
+        assign matrix_row_n[row] = scan_rows[row] ? 1'bz : 1'b0;
+    wire [4:0] contacts = matrix_col_n;
+`else
+    wire [4:0] contacts = 5'h1f;
+`endif
+    wire [4:0] switches = stick_n;
+    wire [6:0] combined_columns;
+    wire [11:0] left_joystick;
+    nexttang_direct_controls direct_controls (
+        .clock(clock_28), .stick_n(switches), .columns_n(contacts),
+        .usb_joystick(companion_joystick_left), .usb_columns(usb_columns),
+        .uart_keys(uart_row_keys), .joystick(left_joystick), .columns(combined_columns)
+    );
+
+`endif
     membrane keyboard_scan (
         .i_CLK(clock_28), .i_CLK_EN(membrane_enable), .i_reset(machine_reset),
         .i_rows(keyboard_rows), .o_cols(keyboard_columns),
+`ifdef NEXTTANG_DB9
+        .o_membrane_rows(scan_rows), .o_membrane_ridx(membrane_row),
+        .i_membrane_cols(combined_columns),
+`else
         .o_membrane_rows(), .o_membrane_ridx(membrane_row),
         .i_membrane_cols(usb_columns & {2'b11, ~uart_row_keys}),
+`endif
         .i_cancel_extended_entries(keyboard_cancel_extended),
         .o_extended_keys(extended_keys));
     wire uart_tx;
@@ -627,7 +672,11 @@ module nexttang_nano20k_zxnext (
         .keymap_address(keymap_address), .keymap_data(keymap_data), .keymap_write(keymap_write),
         .keyboard_cancel_extended(keyboard_cancel_extended),
         .function_keys(functions_sync | companion_functions),
+`ifdef NEXTTANG_DB9
+        .left_joystick(left_joystick),
+`else
         .left_joystick(companion_joystick_left),
+`endif
         .right_joystick(companion_joystick_right),
         .mouse_x(companion_mouse_x), .mouse_y(companion_mouse_y),
         .mouse_buttons(companion_mouse_buttons), .mouse_wheel(companion_mouse_wheel),
@@ -851,8 +900,10 @@ module nexttang_nano20k_zxnext (
     assign sd_clk = sd_clk_q;
     assign sd_mosi = sd_mosi_q;
     assign sd_cs = spi_sd0_select_n;
+`ifndef NEXTTANG_MATRIX
     assign sd_dat1 = 1'b1;
     assign sd_dat2 = 1'b1;
+`endif
 
     wire probe_tx;
     generate
@@ -936,7 +987,13 @@ module nexttang_nano20k_zxnext (
              .ALU_RESET_MODE("SYNC")) heartbeat_dsp (
         .A(54'd1), .B(54'd0), .ASIGN(1'b0), .BSIGN(1'b0), .ACCLOAD(1'b1), .CASI(55'd0),
         .CLK(clock_28), .CE(1'b1), .RESET(1'b0), .DOUT(heartbeat), .CASO());
+`ifndef NEXTTANG_MATRIX
+`ifdef NEXTTANG_DB9
+    assign ready_led = ~machine_pll_lock;
+`else
     assign led = ~{memory_timeout, heartbeat[24], video_pll_lock, !machine_reset, memory_ready, machine_pll_lock};
+`endif
+`endif
 endmodule
 
 `default_nettype wire

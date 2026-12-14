@@ -33,6 +33,20 @@ class SdrSdramServiceTest(unittest.TestCase):
             run(["iverilog", "-g2012", *flags, "-o", str(image), str(testbench), str(SERVICE)], REPO_ROOT)
             return run(["vvp", "-n", str(image)], REPO_ROOT)
 
+    def test_standalone_screen_and_paging(self) -> None:
+        memory = SERVICE.parent
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "classic.vvp"
+            for banked in (0, 1):
+                with self.subTest(banked=banked):
+                    run(["iverilog", "-g2012", "-s", "tb", f"-Ptb.BANKED={banked}",
+                         "-o", str(image), str(SIM / "sdram" / "tb_classic_sdr_port.v"),
+                         str(SERVICE), str(memory / "nexttang_classic_sdr_port.v"),
+                         str(memory / "nexttang_spectrum_paging.v"),
+                         str(memory / "nexttang_block_ram.v")], REPO_ROOT)
+                    output = run(["vvp", "-n", str(image)], REPO_ROOT)
+                    self.assertIn("PASS", output, output)
+
     def test_ports_a_and_c(self) -> None:
         # with the word cache at each size, and without it
         for words in (4, 2, 0):

@@ -39,7 +39,7 @@ module nexttang_tzx_stream #(
     output wire [16:0] byte_position
 );
     reg epoch=0,write_clear=0,writer_finished=0;
-    wire fifo_full;wire[10:0]fifo_level;wire[7:0]fifo_data;
+    wire fifo_full;wire[11:0]fifo_level;wire[7:0]fifo_data;
     wire fifo_valid,fifo_pop;
     reg epoch_r1=0,epoch_r2=0,epoch_seen=0;
     reg finished_r1=0,finished_r2=0;
@@ -51,7 +51,11 @@ module nexttang_tzx_stream #(
     wire stream_end=finished_r2&&!fifo_valid;
     wire[31:0]first_data_bytes;
 
-    assign file_pause=fifo_level>=11'd512||fifo_full;
+    // The SD reader can only pause between sectors. A TAP length field
+    // grows from two to five bytes, so 512 bytes with one-byte blocks
+    // can produce over 1024 bytes including framing. The 2048-byte FIFO
+    // leaves space for the entire expansion and the converter pipeline.
+    assign file_pause=fifo_level>=12'd512||fifo_full;
     assign fifo_pop=tape_enable&&stream_ready&&fifo_valid;
 
     always @(posedge write_clock)begin

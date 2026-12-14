@@ -37,7 +37,7 @@ def run_testbench(body: str) -> str:
 RECEIVER = r"""
     integer bit_number;
     reg [7:0] received;
-    reg [8*48-1:0] line;
+    reg [8*86-1:0] line;
     integer line_length;
 
     initial begin
@@ -69,6 +69,28 @@ class DebugStatusUartTest(unittest.TestCase):
         self.assertIn("flags_sync", source)
         self.assertIn("seen <= seen | flags_sync", source)
         self.assertIn("seen & ~flags_sync", source)
+
+    def test_additional_words_on_the_wire(self):
+        bench = r"""
+`timescale 1ns/1ps
+module testbench;
+    localparam real BIT_PERIOD = 10000.0;
+    reg clock=0, reset=1;
+    wire transmit;
+    nexttang_debug_status_uart #(
+        .CLOCK_HZ(1000000), .BAUD_RATE(100000), .GAP_CLOCKS(100), .EXTRA_VALUE(@COUNT@)
+    ) dut (.clock(clock), .reset(reset), .flags(6'd0), .value(32'h1234abcd),
+           .extra(160'h55555555_44444444_33333333_22222222_11111111), .transmit(transmit));
+    always #500 clock=~clock;
+""" + RECEIVER + r"""
+    initial begin #5000 reset=0; #9000000; $finish; end
+endmodule
+"""
+        for count in range(6):
+            with self.subTest(count=count):
+                output = run_testbench(bench.replace("@COUNT@", str(count)))
+                words = ["1234abcd"] + [str(i)*8 for i in range(1, count+1)]
+                self.assertTrue(output.splitlines()[0].endswith(" ".join(words)), output)
 
     def test_reports_never_seen_then_asserted_then_lost(self) -> None:
         # The three states must be distinguishable in the decoded text, and a

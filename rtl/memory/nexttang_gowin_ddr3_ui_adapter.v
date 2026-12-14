@@ -22,7 +22,8 @@
 module nexttang_gowin_ddr3_ui_adapter #(
     parameter integer WRITE_DRAIN_CYCLES = 1024,
     parameter integer POSTED_WRITES = 0,
-    parameter integer PENDING_LINES = 8
+    parameter integer PENDING_LINES = 8,
+    parameter integer ADDRESS_BITS = 21
 ) (
     input  wire         clock,
     input  wire         reset,
@@ -30,7 +31,7 @@ module nexttang_gowin_ddr3_ui_adapter #(
     input  wire         line_request,
     output wire         line_ready,
     input  wire         line_write,
-    input  wire [16:0]  line_address,
+    input  wire [ADDRESS_BITS-5:0]  line_address,
     input  wire [127:0] line_write_data,
     input  wire [15:0]  line_write_enable,
     output reg          line_response_valid,
@@ -74,14 +75,14 @@ module nexttang_gowin_ddr3_ui_adapter #(
     // floating-point exception during inference.
     (* syn_ramstyle = "registers" *) reg          pending_valid [0:PENDING_LINES-1];
     (* syn_ramstyle = "registers" *) reg          pending_accepted [0:PENDING_LINES-1];
-    (* syn_ramstyle = "registers" *) reg [16:0]   pending_line [0:PENDING_LINES-1];
+    (* syn_ramstyle = "registers" *) reg [ADDRESS_BITS-5:0]   pending_line [0:PENDING_LINES-1];
     (* syn_ramstyle = "registers" *) reg [127:0]  pending_data [0:PENDING_LINES-1];
     (* syn_ramstyle = "registers" *) reg [15:0]   pending_enable [0:PENDING_LINES-1];
     (* syn_ramstyle = "registers" *) reg [31:0]   pending_timer [0:PENDING_LINES-1];
     reg [ENTRY_BITS-1:0] write_entry;
     reg [127:0]          read_patch_data;
     reg [15:0]           read_patch_enable;
-    reg [16:0]           request_line;
+    reg [ADDRESS_BITS-5:0]           request_line;
     reg [127:0]          request_data;
     reg [15:0]           request_enable;
     reg                  request_write;
@@ -237,7 +238,7 @@ module nexttang_gowin_ddr3_ui_adapter #(
 
                     if (line_request && line_ready) begin
                         controller_address <= {
-                            10'b0, line_address[16:1], 3'b0
+                            {(31-ADDRESS_BITS){1'b0}}, line_address[ADDRESS_BITS-5:1], 3'b0
                         };
                         read_upper_half <= line_address[0];
                         if (line_write) begin

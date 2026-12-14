@@ -90,7 +90,7 @@ if [[ -z "$profile_list" ]]; then
     exit 1
 fi
 mapfile -t profiles <<<"$profile_list"
-profiles+=(console138k/diagnostic console138k/diagnostic-ddr3 console138k/shared-ddr3 nano20k/first)
+profiles+=(console138k/diagnostic console138k/diagnostic-ddr3 console138k/shared-ddr3 console138k/rewind-ddr3 nano20k/first)
 if [[ -n "$only_profile" ]]; then
     profiles=("$only_profile")
 fi

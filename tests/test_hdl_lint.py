@@ -132,6 +132,7 @@ class LintScriptTest(unittest.TestCase):
         expected = {
             "console138k/diagnostic": "nexttang_console138k_zxnext",
             "console138k/diagnostic-ddr3": "nexttang_console138k_zxnext_ddr3",
+            "console138k/rewind-ddr3": "nexttang_console138k_rewind_ddr3",
             "console138k/shared-ddr3": "nexttang_console138k_next_ddr3",
             "nano20k/first": "nexttang_nano20k_zxnext",
         }
